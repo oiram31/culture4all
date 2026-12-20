@@ -161,7 +161,7 @@ ul.sorties { list-style: none; margin: 0; padding: 0; }
 dialog { width: min(42rem, calc(100vw - 2rem)); max-height: 90vh; padding: 0; border: 0; border-radius: 10px; color: var(--encre); background: var(--fond); }
 dialog::backdrop { background: #14263bb3; }
 /* Fenêtre ouverte : le fond ne bouge plus, et faire défiler la fenêtre jusqu'au bout n'entraîne pas la page */
-body:has(dialog[open]) { overflow: hidden; }
+body:has(dialog[open], #nav.ouvert) { overflow: hidden; } /* fenêtre ou menu du téléphone ouvert */
 dialog { overscroll-behavior: contain; }
 #fiche .visuel { aspect-ratio: 2.1; border-radius: 0; background: color-mix(in srgb, var(--c) 35%, #fff); }
 .bandeau { padding: 1.5rem 4.5rem 1.5rem 1.75rem; background: var(--c); color: #fff; }
