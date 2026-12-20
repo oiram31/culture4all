@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<!-- Filet de sécurité : seules ces sources sont autorisées, tout code injecté est bloqué. Ajouter ici les sites des futures images. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://unpkg.com; style-src 'self' https://unpkg.com https://fonts.bunny.net; font-src https://fonts.bunny.net; img-src 'self' data: https://data.geopf.fr; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Proche Scène : les sorties culturelles en France</title>
+<meta name="description" content="Théâtre, lectures, concerts, expositions et spectacles jeune public près de chez vous, partout en France.">
+<link rel="stylesheet" href="https://fonts.bunny.net/css?family=bricolage-grotesque:400,600,800">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script src="etat.js"></script>
+</head>
+<body>
+<!-- Hors du <header> : sinon elle ne pourrait pas rester collée en haut après le bandeau -->
+<div class="barre">
+  <p class="marque">Proche Scène<span>.</span></p>
+  <button type="button" id="menu" aria-expanded="false" aria-controls="nav">Menu</button>
+  <nav id="nav" aria-label="Menu principal">
+    <button type="button" id="nav-evenements">Événements</button>
+    <button type="button" id="nav-carte">Carte</button>
+    <button type="button" id="nav-favoris">Favoris</button>
+    <button type="button" id="nav-deposer">Déposer un événement</button>
+    <button type="button" id="nav-compte">Mon compte</button>
+  </nav>
+</div>
+<header>
+  <h1 class="cache">Sorties culturelles en France</h1>
+  <form id="filtres" novalidate>
+    <div class="phrase">
+      Je cherche une sortie
+      <select id="quand" aria-label="Période">
+        <option value="dates">aux dates de mon choix</option>
+        <option value="aujourdhui">aujourd'hui</option>
+        <option value="demain">demain</option>
+        <option value="weekend">ce week-end</option>
+        <option value="7j">dans les 7 jours</option>
+        <option value="14j" selected>dans les 2 semaines</option>
+        <option value="1m">dans le mois</option>
+        <option value="3m">dans les 3 mois</option>
+        <option value="6m">dans les 6 mois</option>
+        <option value="1a">dans l'année</option>
+      </select>
+      <span id="dates" hidden>
+        <label>du <input type="date" id="du"></label>
+        <label>au <input type="date" id="au"></label>
+      </span>
+      <select id="distance" aria-label="Distance">
+        <option value="autre">à la distance de mon choix</option>
+        <option value="5">à moins de 5 km</option>
+        <option value="10">à moins de 10 km</option>
+        <option value="20" selected>à moins de 20 km</option>
+        <option value="50">à moins de 50 km</option>
+        <option value="100">à moins de 100 km</option>
+        <option value="">à toute distance</option>
+      </select>
+      <label id="autre-distance" hidden>à moins de <input type="number" id="km" value="30" min="5" max="500" step="5" inputmode="numeric"> km</label>
+      <button type="button" id="lieu" aria-haspopup="dialog">de Toulouse</button>
+      <select id="prix" aria-label="Prix">
+        <option value="autre">au prix de mon choix</option>
+        <option value="" selected>à tous les prix</option>
+        <option value="0">gratuite ou à prix libre</option>
+        <option value="5">à 5 € maximum</option>
+        <option value="10">à 10 € maximum</option>
+        <option value="20">à 20 € maximum</option>
+        <option value="30">à 30 € maximum</option>
+        <option value="50">à 50 € maximum</option>
+      </select>
+      <label id="autre-prix" hidden>à <input type="number" id="euros" value="15" min="0" max="500" step="5" inputmode="decimal"> € maximum</label>
+    </div>
+
+    <fieldset id="types" class="puces"><legend class="cache">Types de sortie, plusieurs choix possibles</legend></fieldset>
+
+    <details id="avance">
+      <summary>Plus de filtres <span id="nb"></span></summary>
+      <div class="grille">
+        <label>Mots-clés <input type="search" id="mots" placeholder="jazz, marionnettes, Lyon…"></label>
+        <label>Avec un enfant de
+          <select id="age">
+            <option value="" selected>Peu importe</option>
+            <option value="3">3 ans</option>
+            <option value="6">6 ans</option>
+            <option value="8">8 ans</option>
+            <option value="10">10 ans</option>
+            <option value="12">12 ans</option>
+            <option value="14">14 ans</option>
+          </select>
+        </label>
+        <label>Trier par
+          <select id="tri">
+            <option value="date" selected>Date</option>
+            <option value="distance">Distance</option>
+            <option value="prix">Prix</option>
+          </select>
+        </label>
+        <fieldset class="puces"><legend>Moment de la journée</legend>
+          <label class="puce"><input type="checkbox" name="moment" value="matin"><span>Matin</span></label>
+          <label class="puce"><input type="checkbox" name="moment" value="apresmidi"><span>Après-midi</span></label>
+          <label class="puce"><input type="checkbox" name="moment" value="soir"><span>Soir</span></label>
+        </fieldset>
+        <fieldset id="jours" class="puces"><legend>Jours de la semaine</legend></fieldset>
+        <fieldset class="puces"><legend>Accessibilité</legend>
+          <label class="puce"><input type="checkbox" id="fauteuil"><span>Accès fauteuil roulant</span></label>
+        </fieldset>
+      </div>
+    </details>
+    <button type="reset">Tout effacer</button>
+  </form>
+</header>
+
+<p class="avis">Maquette : tous les événements affichés sont fictifs. <a href="confidentialite.html">Mentions légales et confidentialité</a></p>
+
+<main>
+  <section id="liste" aria-label="Liste des sorties">
+    <p id="compte" role="status"></p>
+    <div id="resultats"></div>
+  </section>
+  <section id="carte" aria-label="Carte des sorties"></section>
+</main>
+
+<button id="bascule" type="button">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14"/></svg>
+  <span id="bascule-texte">Voir la carte</span>
+</button>
+
+<dialog id="fenetre-compte" aria-label="Mon compte et paramètres">
+  <form method="dialog"><button class="fermer" aria-label="Fermer">×</button></form>
+  <div class="volets">
+    <nav aria-label="Compte et paramètres">
+      <button type="button" id="onglet-profil">Mon compte</button>
+      <button type="button" id="onglet-preferences">Préférences</button>
+      <button type="button" id="onglet-favoris">Favoris</button>
+      <button type="button" id="onglet-application">Application</button>
+    </nav>
+    <div class="panneaux">
+      <section id="panneau-profil">
+        <form id="inscription" class="champs">
+          <h2>Créer mon compte</h2>
+          <p id="pourquoi-compte"></p>
+          <label>Prénom <input id="inscription-prenom" autocomplete="given-name" maxlength="40" pattern=".*\S.*" required></label>
+          <label>E-mail <input id="inscription-email" type="email" autocomplete="email" required></label>
+          <label>Mot de passe <input id="inscription-mdp" type="password" autocomplete="new-password" minlength="8" aria-describedby="mdp-aide" required>
+            <span id="mdp-aide" class="aide">8 caractères minimum</span></label>
+          <button class="action">Continuer vers mes préférences</button>
+          <p class="note">Maquette : rien n'est envoyé, tout reste dans ce navigateur. Mettez un mot de passe d'essai, pas un vrai.</p>
+          <p class="changer">Vous avez déjà un compte ? <button type="button" class="lien-simple" data-vers="connexion">Connectez-vous</button></p>
+        </form>
+        <form id="connexion" class="champs">
+          <h2>Me connecter</h2>
+          <label>E-mail <input id="connexion-email" type="email" autocomplete="email" required></label>
+          <label>Mot de passe <input id="connexion-mdp" type="password" autocomplete="current-password" required></label>
+          <p id="connexion-message" class="erreur" role="status"></p>
+          <button class="action">Me connecter</button>
+          <p class="changer">Pas encore de compte ? <button type="button" class="lien-simple" data-vers="inscription">Créer un compte</button></p>
+          <button type="button" class="lien supprimer-compte" id="supprimer-ici">Supprimer le compte de cet appareil</button>
+        </form>
+        <div id="services">
+          <p class="note">Bientôt : connexion avec Google, Apple ou Facebook. Pour l'instant, utilisez votre e-mail ci-dessus.</p>
+        </div>
+        <form id="profil" class="champs">
+          <h2>Mon profil</h2>
+          <label>Prénom <input id="profil-prenom" autocomplete="given-name" maxlength="40" pattern=".*\S.*" required></label>
+          <label>E-mail <input id="profil-email" type="email" autocomplete="email" required></label>
+          <button class="action">Enregistrer</button>
+          <p id="profil-message" role="status"></p>
+          <button type="button" class="action claire" id="deconnexion">Me déconnecter</button>
+          <button type="button" class="lien supprimer-compte">Supprimer mon compte</button>
+        </form>
+      </section>
+      <section id="panneau-preferences">
+        <form id="preferences" class="champs">
+          <h2 id="preferences-titre">Mes préférences</h2>
+          <p>Elles règlent les filtres à chaque visite. Vous pourrez toujours les changer pendant une recherche.</p>
+          <fieldset id="pref-types" class="puces"><legend>Ce que j'aime (rien de coché : tout)</legend></fieldset>
+          <label>Je pars <button type="button" id="pref-depart" class="faux-champ"></button></label>
+          <label>Distance <select id="pref-distance"></select></label>
+          <label>Prix <select id="pref-prix"></select></label>
+          <label>Avec un enfant de <select id="pref-age"></select></label>
+          <div class="puces"><label class="puce"><input type="checkbox" id="pref-fauteuil"><span>Accès fauteuil roulant</span></label></div>
+          <button class="action">Enregistrer mes préférences</button>
+        </form>
+      </section>
+      <section id="panneau-favoris">
+        <h2>Mes favoris</h2>
+        <div id="liste-favoris"></div>
+      </section>
+      <section id="panneau-application">
+        <form id="reglages" class="champs">
+          <h2>Paramètres de l'application</h2>
+          <fieldset class="puces"><legend>Thème</legend>
+            <label class="puce"><input type="radio" name="theme" value="auto"><span>Comme mon appareil</span></label>
+            <label class="puce"><input type="radio" name="theme" value="clair"><span>Clair</span></label>
+            <label class="puce"><input type="radio" name="theme" value="sombre"><span>Sombre</span></label>
+          </fieldset>
+          <fieldset class="puces"><legend>Taille du texte</legend>
+            <label class="puce"><input type="radio" name="texte" value="100"><span>Normale</span></label>
+            <label class="puce"><input type="radio" name="texte" value="112"><span>Grande</span></label>
+            <label class="puce"><input type="radio" name="texte" value="125"><span>Très grande</span></label>
+          </fieldset>
+          <fieldset class="puces"><legend>À l'ouverture du site, afficher</legend>
+            <label class="puce"><input type="radio" name="vue" value="liste"><span>Les événements</span></label>
+            <label class="puce"><input type="radio" name="vue" value="carte"><span>La carte</span></label>
+          </fieldset>
+          <p class="note">Les changements sont enregistrés tout de suite.</p>
+        </form>
+      </section>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="fenetre-depot" aria-labelledby="depot-titre">
+  <form method="dialog"><button class="fermer" aria-label="Fermer">×</button></form>
+  <div class="contenu">
+    <h2 id="depot-titre">Déposer un événement</h2>
+    <form id="depot" class="champs">
+      <label>Titre <input maxlength="100" required></label>
+      <label>Type <select id="depot-type"></select></label>
+      <label>Date <input id="depot-date" type="date" required></label>
+      <label>Heure <input type="time" required></label>
+      <label>Lieu <input placeholder="Salle des fêtes" required></label>
+      <label>Commune <input required></label>
+      <label>Prix en euros (0 si c'est gratuit) <input type="number" min="0" step="any" value="0" required></label>
+      <label>Description <textarea rows="4" maxlength="2000"></textarea></label>
+      <button class="action">Envoyer</button>
+      <p class="note">Maquette : l'événement ne sera pas publié.</p>
+    </form>
+    <p id="depot-merci" role="status" hidden>Merci ! Sur le vrai site, votre événement serait vérifié puis publié. Ici, rien n'a été envoyé ni enregistré.</p>
+  </div>
+</dialog>
+
+<dialog id="depart" aria-labelledby="depart-titre">
+  <form method="dialog"><button class="fermer" aria-label="Fermer">×</button></form>
+  <div class="contenu" id="depart-villes">
+    <h2 id="depart-titre">D'où partez-vous ?</h2>
+    <button type="button" class="action" id="placer">Choisir un point sur la carte</button>
+    <button type="button" class="action claire" id="geoloc">Utiliser ma position</button>
+    <h3>Choisir une grande ville</h3>
+    <div id="regions"></div>
+  </div>
+  <div class="contenu" id="depart-carte" hidden>
+    <h2>Choisir un point sur la carte</h2>
+    <p>Zoomez, puis touchez la carte à l'endroit voulu. Vous pouvez ensuite déplacer le point.</p>
+    <p id="point-message" role="status"></p>
+    <div id="carte-point"></div>
+    <button type="button" class="action" id="valider-point" disabled>Partir de ce point</button>
+    <button type="button" class="action claire" id="retour-villes">Retour aux villes</button>
+  </div>
+</dialog>
+
+<dialog id="fiche" aria-labelledby="fiche-titre"></dialog>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin></script>
+<script src="contour.js"></script>
+<script src="villes.js"></script>
+<script src="filtre.js"></script>
+<script src="evenements.js"></script>
+<script src="app.js"></script>
+<script src="compte.js"></script>
+</body>
+</html>

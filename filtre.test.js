@@ -1,0 +1,65 @@
+// Lancer avec : node filtre.test.js
+const assert = require("node:assert");
+const { periode, distanceKm, dansContour, filtrer } = require("./filtre.js");
+
+const jours = (quand, date, du, au) => periode(quand, date, du, au).map(d => d.toLocaleDateString("fr-FR"));
+const maintenant = new Date(2026, 11, 20, 12); // dimanche midi
+assert.deepEqual(jours("weekend", new Date(2026, 11, 16, 12)), ["19/12/2026", "20/12/2026"]); // mercredi
+assert.deepEqual(jours("weekend", new Date(2026, 11, 19, 12)), ["19/12/2026", "20/12/2026"]); // samedi
+assert.deepEqual(jours("weekend", maintenant), ["20/12/2026", "20/12/2026"]);
+assert.deepEqual(jours("demain", new Date(2026, 11, 31, 12)), ["01/01/2027", "01/01/2027"]);
+assert.deepEqual(jours("1a", maintenant), ["20/12/2026", "20/12/2027"]);
+assert.deepEqual(jours("dates", maintenant, "2027-03-10", "2027-03-05"), ["05/03/2027", "10/03/2027"]); // inversées
+assert.deepEqual(jours("dates", maintenant, "2020-01-01", "2035-01-01"), ["20/12/2026", "20/12/2027"]); // bornées
+assert.deepEqual(jours("dates", maintenant, "", ""), ["20/12/2026", "20/12/2027"]);
+
+const toulouse = [43.6045, 1.4440];
+const saintGaudens = [43.1083, 0.7233];
+assert.ok(Math.abs(distanceKm(toulouse, saintGaudens) - 80) < 2);
+
+const contour = [[[0, 0], [0, 10], [10, 10], [10, 0]], [[20, 20], [20, 22], [22, 20]]];
+assert.deepEqual([[5, 5], [20.5, 20.5], [15, 15], [5, -1], [21.9, 21.9]].map(p => dansContour(p, contour)), [true, true, false, false, false]);
+
+const ev = (titre, type, prix, debut, fin, [lat, lon] = toulouse) => ({ titre, type, prix, debut, fin, lat, lon, ageMin: type === "theatre" ? 12 : 3, fauteuil: type !== "expo", accroche: "", presentation: "", avec: "", lieu: "", commune: "" });
+const liste = [
+  ev("soir", "concert", 10, "2026-12-20T20:00"),
+  ev("passé", "concert", 0, "2026-12-20T10:00"),
+  ev("en cours", "expo", 0, "2026-12-01T10:00", "2026-12-25T18:00"),
+  ev("terminée", "expo", 0, "2026-12-01T10:00", "2026-12-19T18:00"),
+  ev("loin", "lecture", null, "2026-12-20T21:00", null, saintGaudens),
+  ev("Été", "theatre", 25, "2027-07-14T15:00"),
+];
+const base = { types: [], moments: [], jours: [], mots: "", prixMax: null, age: null, fauteuil: false, quand: "aujourdhui", centre: toulouse, rayon: null, tri: "date" };
+const chercher = (f, date = maintenant) => filtrer(liste, { ...base, ...f }, date);
+const titres = (f, date) => chercher(f, date).map(e => e.titre);
+assert.deepEqual(titres({}), ["en cours", "soir", "loin"]);
+assert.deepEqual(titres({ rayon: 20 }), ["en cours", "soir"]);
+assert.deepEqual(titres({ types: ["concert", "lecture"] }), ["soir", "loin"]);
+assert.deepEqual(titres({ prixMax: 0 }), ["en cours", "loin"]);
+assert.deepEqual(titres({ prixMax: 10 }), ["en cours", "soir", "loin"]);
+assert.deepEqual(titres({ moments: ["soir"] }), ["soir", "loin"]);
+assert.deepEqual(titres({ moments: ["matin", "soir"] }), ["en cours", "soir", "loin"]);
+assert.deepEqual(titres({ quand: "1a", mots: "ETE theatre" }), ["Été"]);
+assert.deepEqual(titres({ quand: "1a", tri: "prix" }), ["en cours", "loin", "soir", "Été"]);
+assert.deepEqual(titres({ quand: "1a", age: 6 }), ["en cours", "soir", "loin"]);
+assert.deepEqual(titres({ fauteuil: true }), ["soir", "loin"]);
+assert.deepEqual(titres({ tri: "distance" }).at(-1), "loin");
+// Exposition : le jour proposé est le premier jour voulu, et pas aujourd'hui si c'est déjà fermé
+assert.equal(chercher({ quand: "7j", types: ["expo"], jours: [3] })[0].quand.getDate(), 23);
+assert.equal(chercher({ quand: "7j", types: ["expo"] }, new Date(2026, 11, 20, 19))[0].quand.getDate(), 21);
+assert.deepEqual(titres({ types: ["expo"] }, new Date(2026, 11, 20, 19)), []);
+
+// nettoyer : données hostiles ou mal formées venant d'une source
+global.TYPES = { theatre: "Théâtre" };
+const { nettoyer } = require("./filtre.js");
+const bon = { id: 1, type: "theatre", code: "31", lat: 43.6, lon: 1.4, prix: 12, ageMin: 8, places: 100, duree: 60, tarifs: [["Plein", 12]], deroule: ["a"] };
+assert.deepEqual(nettoyer(bon), bon);
+const piege = "<img src=x onerror=alert(1)>";
+for (const mauvais of [{ type: piege }, { type: "constructor" }, { id: piege }, { id: "1" }, { code: piege }, { lat: "43" }, { lon: NaN }, { prix: piege }, { prix: -5 }]) {
+  assert.equal(nettoyer({ ...bon, ...mauvais }), null, JSON.stringify(mauvais));
+}
+assert.equal(nettoyer({ ...bon, code: "2A" }).code, "2A");
+assert.equal(nettoyer({ ...bon, prix: null }).prix, null); // prix libre
+const n = nettoyer({ ...bon, ageMin: piege, places: -3, duree: "60", tarifs: [["Plein", piege], ["Réduit", 8], "x"], deroule: piege });
+assert.deepEqual([n.prix, n.ageMin, n.places, n.duree, n.tarifs, n.deroule], [12, 0, null, null, [["Réduit", 8]], []]);
+console.log("ok");
