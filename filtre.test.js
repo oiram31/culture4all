@@ -120,4 +120,13 @@ assert.deepEqual(
   { type: "jeune", debut: "2026-12-22T00:00", sansHeure: true, prix: 7, prixDes: true, billetterie: "http://y.fr" });
 assert.equal(convertir({ ...brute, type: "vielocale" }, 0), null);
 assert.equal(convertir({ ...brute, lat: 0, lon: 0 }, 0), null);
+// Reclassement : les films partout, le reste seulement pour « autre » (titre d'abord)
+const type = (titre, t = "autre", description = "") => convertir({ ...brute, titre, type: t, description, cible: undefined }, 0)?.type;
+assert.equal(type("Dune 3ème partie,2h30, aventure/sci-fi", "spectacle"), "cinema");
+assert.equal(type("Visite guidée : Bal au Grand Hôtel"), "expo");
+assert.equal(type("Les danses de la Belle Époque"), "danse");
+assert.equal(type("TRAXXx", "autre", "Un spectacle de cirque"), "theatre");
+assert.equal(type("Manettes en main"), "autre");
+assert.equal(type("Une pièce de théâtre", "concert"), "concert"); // un type déjà précis n'est pas touché
+assert.equal(type("Fermeture du jeudi 24 décembre"), undefined);
 console.log("ok");

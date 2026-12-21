@@ -27,9 +27,32 @@ function prixMin(texte) {
 
 const lien = u => typeof u === "string" && /^https?:\/\//i.test(u) ? u : undefined; // jamais de javascript: ou autre
 
+// Un film s'écrit souvent « Titre, 1h41, drame de … » : c'est du cinéma, quel que soit le type donné par la collecte.
+const FILM = /,\s*\d\s?h\s?\d{2}\s*,|\bfilm d|\bprojection/i;
+// Le type « autre » de la collecte est en partie deviné : on reclasse ce qui est évident, dans cet ordre (le premier qui colle gagne).
+// Les accents cassent \b en fin de mot : on ne l'utilise qu'avant les mots.
+const RECLASSER = [
+  ["expo", /\bvisites?\b|\bvisita\b/i],
+  ["danse", /\bdanses?\b|\bbal\b|\bbals\b|tango|salsa|hip-?hop|chor[ée]graph|ballet/i],
+  ["concert", /\bconcert|\bmusique|\bchorale|\bchant\b|\bchants\b|\bjazz|orchestre|master-?class|\brécital/i],
+  ["theatre", /\bcirque|\bthéâtre|\btheatre|\bspectacle|\bhumour|\bmagie\b|\bclown|\bmarionnette/i],
+  ["lecture", /\bcontes?\b|\bcontée|\blecture|\bpoésie|\bpoème|\bécriture|\bnouvelles\b|\blivres?\b|\bbd\b/i],
+  ["conference", /\bconférence|\bdébat|\bcafé-?philo|\bcauserie|\btable ronde/i],
+  ["atelier", /\batelier|\bstage\b|\binitiation|\bcours\b/i],
+  ["expo", /\bvisite|\bexposition|\bexpo\b|\bmusée|\bvernissage|\bpatrimoine/i],
+  ["festival", /\bfestival|\bfête|\bréveillon|\bféerie|\bmarché de noël/i],
+];
+// Le titre d'abord ; la description seulement si le titre ne dit rien.
+const trouver = texte => RECLASSER.find(([, motif]) => motif.test(texte))?.[0];
+const reclasser = e => trouver(e.titre) ?? trouver(e.description) ?? "autre";
+
 function convertir(e, i) {
-  const type = e.type === "spectacle" && e.cible === "jeunesse" ? "jeune"
-    : e.type === "spectacle" && /danse|ballet|chor[ée]graph/i.test(e.titre + " " + e.description) ? "danse"
+  if (/^fermeture\b/i.test(e.titre)) return null; // avis de fermeture, pas une sortie
+  const texte = `${e.titre} ${e.description}`;
+  const type = FILM.test(e.titre) && TYPE[e.type] ? "cinema"
+    : e.type === "spectacle" && e.cible === "jeunesse" ? "jeune"
+    : e.type === "spectacle" && /danse|ballet|chor[ée]graph/i.test(texte) ? "danse"
+    : e.type === "autre" ? reclasser(e)
     : TYPE[e.type];
   if (!type || !(e.lat > 41 && e.lat < 52 && e.lon > -6 && e.lon < 10)) return null; // coordonnées 0,0 dans la collecte
   const sansHeure = e.debut.length === 10;
