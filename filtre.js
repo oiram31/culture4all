@@ -189,8 +189,11 @@ function filtrer(evenements, f, maintenant = new Date()) {
     .sort((x, y) => (x.approchant ?? false) - (y.approchant ?? false)
       || (f.villeCle ? dansVille(y, f.villeCle) - dansVille(x, f.villeCle) : 0)
       || (f.tri === "date" && formes.length ? (y.score - x.score) : tris[f.tri](x, y))
+      // Ville de départ (f.villeDepart) : le même jour, ses sorties d'abord. Avec une recherche, à pertinence égale.
+      || (f.villeDepart && f.tri === "date" ? (formes.length ? 0 : jour(x.quand) - jour(y.quand)) || dansVille(y, f.villeDepart) - dansVille(x, f.villeDepart) : 0)
       || x.quand - y.quand);
 }
+const jour = d => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
 const dansVille = (e, cle) => simplifier(e.commune).replace(/[^a-z0-9]+/g, " ").trim() === cle;
 
 // Salles (nom + commune) dont le nom contient tous les mots cherchés ; null si c'est vague : aucune salle, plus de 3,

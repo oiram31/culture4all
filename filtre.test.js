@@ -133,6 +133,13 @@ assert.deepEqual(cherche({ mots: "odyssud" }), ["Cirque au plateau"]); // la sal
 assert.deepEqual(cherche({ mots: "concert", villeCle: "muret" }), ["Concert à Muret", "Concert à Seysses", "Soirée après-spectacle"]); // dans la ville d'abord, puis par pertinence
 assert.deepEqual(cherche({ mots: "concert bal", villeCle: "muret" }).slice(0, 3), ["Concert à Muret", "Bal à Muret", "Concert à Seysses"]); // à mots égaux, la ville devant
 assert.deepEqual(cherche({ mots: "saintlys" }), ["Fête"]); // mots collés
+// Ville de départ : le même jour, ses sorties d'abord, sans mélanger les jours
+const jours2 = [
+  sortie("Toulouse lundi", "concert", { commune: "Toulouse", debut: "2026-12-21T18:00" }),
+  sortie("Seysses lundi", "concert", { commune: "Seysses", debut: "2026-12-21T21:00" }),
+  sortie("Toulouse dimanche", "concert", { commune: "Toulouse", debut: "2026-12-20T20:00" }),
+];
+assert.deepEqual(filtrer(jours2, { ...base, quand: "7j", villeDepart: "seysses" }, maintenant).map(e => e.titre), ["Toulouse dimanche", "Seysses lundi", "Toulouse lundi"]);
 
 // Sous-genres de « Autre » : Autre coché = tous ; sinon seuls les sous-genres cochés ; se cumulent avec les autres types
 const quiz = { ...agenda[0], titre: "Quiz", type: "autre", genre: "quiz" }, jeu = { ...agenda[0], titre: "Jeu", type: "autre", genre: "jeux" };

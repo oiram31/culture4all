@@ -42,7 +42,7 @@ function grouper(liste, cle) {
 }
 
 // Point de départ de la recherche
-const TOULOUSE = { phrase: "de Toulouse", centre: [43.6007, 1.4328] };
+const TOULOUSE = { phrase: "de Toulouse", centre: [43.6007, 1.4328], ville: "Toulouse" }; // ville : ses sorties passent en premier
 let depart = TOULOUSE;
 let filtres;
 const METROPOLE = [[41.3, -5.2], [51.1, 9.6]]; // coins sud-ouest et nord-est
@@ -324,7 +324,9 @@ function afficher() {
   const lus = lireFiltres();
   // Une ville dans la recherche (« concert blagnac ») : on cherche autour d'elle, à 20 km au moins, sans changer le point de départ choisi.
   const ville = lus.mots.trim() ? trouverVille(lus.mots) : null;
-  const f = filtres = ville ? { ...lus, mots: ville.reste, villeCle: ville.cle, centre: ville.centre, rayon: lus.rayon === null ? null : Math.max(lus.rayon, 20) } : lus; // la carte suit cette zone
+  // Le rayon reste celui des filtres. La ville de départ (si c'en est une) passe en premier, jour par jour.
+  const villeDepart = depart.ville ? cleVille(depart.ville) : null;
+  const f = filtres = ville ? { ...lus, mots: ville.reste, villeCle: ville.cle, centre: ville.centre } : { ...lus, villeDepart }; // la carte suit cette zone
   $("dates").hidden = f.quand !== "dates";
   $("autre-distance").hidden = $("distance").value !== "autre";
   $("autre-prix").hidden = $("prix").value !== "autre";
@@ -471,9 +473,9 @@ $("mots").addEventListener("keydown", ev => { if (ev.key === "Enter") ev.target.
 // --- Choix du point de départ, pour la recherche ou pour les préférences du compte ---
 const pourRecherche = choix => { depart = choix; afficher(); };
 let auChoix = pourRecherche;
-function partirDe(phrase, centre) {
+function partirDe(phrase, centre, ville) {
   $("depart").close();
-  auChoix({ phrase, centre });
+  auChoix({ phrase, centre, ...(ville && { ville }) });
 }
 
 const deVille = nom => nom.startsWith("Le ") ? `du ${nom.slice(3)}`
@@ -503,7 +505,7 @@ $("regions").addEventListener("click", ev => {
   if (!ev.target.dataset.ville) return;
   const [r, d, v] = ev.target.dataset.ville.split(",");
   const [nom, lat, lon] = FRANCE[r][1][d][2][v];
-  partirDe(deVille(nom), [lat, lon]);
+  partirDe(deVille(nom), [lat, lon], nom);
 });
 
 let cartePoint, point, villePointee = null; // villePointee : nom de la ville où le point a été posé, tant qu'on ne l'a pas bougé
@@ -550,7 +552,7 @@ function creerCartePoint() {
 $("retour-villes").addEventListener("click", () => montrerCartePoint(false));
 $("valider-point").addEventListener("click", () => {
   const { lat, lng } = point.getLatLng();
-  partirDe(villePointee ? deVille(villePointee) : "de mon point sur la carte", [lat, lng]);
+  partirDe(villePointee ? deVille(villePointee) : "de mon point sur la carte", [lat, lng], villePointee);
 });
 
 // --- Ville tapée : nos villes tout de suite, puis toutes les communes de France (geo.api.gouv.fr) ---
@@ -592,7 +594,7 @@ $("ville-choix").addEventListener("click", ev => {
   const ville = villesProposees[ev.target.closest("[data-choix]")?.dataset.choix];
   if (!ville) return;
   if (window.L) ouvrirCartePoint(ville);
-  else partirDe(deVille(ville.nom), ville.centre); // sans carte : on part directement de la ville
+  else partirDe(deVille(ville.nom), ville.centre, ville.nom); // sans carte : on part directement de la ville
 });
 
 $("geoloc").addEventListener("click", () => {

@@ -17,7 +17,7 @@ function valider(lu) {
     ? { prenom: c.prenom, email: c.email, sel: c.sel, mdp: c.mdp } : null;
   const preferences = p && Array.isArray(p.types) && p.types.every(estTexte) && [p.distance, p.prix, p.age].every(estTexte)
     && typeof p.fauteuil === "boolean" && p.depart && estTexte(p.depart.phrase) && enFrance(p.depart.centre)
-    ? { types: p.types, distance: p.distance, prix: p.prix, age: p.age, fauteuil: p.fauteuil, depart: { phrase: p.depart.phrase, centre: p.depart.centre } } : null;
+    ? { types: p.types, distance: p.distance, prix: p.prix, age: p.age, fauteuil: p.fauteuil, depart: { phrase: p.depart.phrase, centre: p.depart.centre, ...(estTexte(p.depart.ville) && { ville: p.depart.ville }) } } : null;
   const reglages = Object.fromEntries(Object.entries(CHOIX).map(([nom, valeurs]) => [nom, valeurs.includes(r[nom]) ? r[nom] : vide.reglages[nom]]));
   return {
     compte, connecte: lu.connecte === true && compte !== null, preferences: compte && preferences,
