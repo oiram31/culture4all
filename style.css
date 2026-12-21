@@ -178,7 +178,8 @@ a.action { display: block; text-align: center; text-decoration: none; }
 dialog { width: min(42rem, calc(100vw - 2rem)); max-height: 90vh; max-height: 90dvh; padding: 0; border: 0; border-radius: 10px; color: var(--encre); background: var(--fond); }
 dialog::backdrop { background: #14263bb3; }
 /* Fenêtre ouverte : le fond ne bouge plus, et faire défiler la fenêtre jusqu'au bout n'entraîne pas la page */
-body:has(dialog[open], #nav.ouvert) { overflow: hidden; } /* fenêtre ou menu du téléphone ouvert */
+/* fenêtre ou menu du téléphone ouvert. Aussi sur html : Safari sur iPhone ignore le blocage s'il n'est que sur body */
+html:has(dialog[open], #nav.ouvert), body:has(dialog[open], #nav.ouvert) { overflow: hidden; overscroll-behavior: none; }
 dialog { overscroll-behavior: contain; }
 #fiche .visuel { aspect-ratio: 2.1; border-radius: 0; background: color-mix(in srgb, var(--c) 35%, #fff); }
 #fiche .visuel:not(:has(img)) { display: none; } /* aucune image (ou lien mort sans illustration) : pas de grand bloc vide, le titre monte */
