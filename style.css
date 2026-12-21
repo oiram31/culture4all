@@ -280,7 +280,7 @@ dialog .puce :focus-visible + span { outline-color: var(--titre); outline-offset
   .sortie:active { background: var(--voile); }
 
   /* La carte remplit l'écran sous les filtres, sans défilement de page qui gêne le doigt */
-  #carte { display: none; position: static; height: 100%; }
+  #carte { display: none; top: 0; height: 100%; } /* top: 0, car Leaflet remet position: relative, et le décalage de l’ordinateur poussait la carte hors de l’écran */
   .vue-carte { display: flex; flex-direction: column; height: 100vh; height: 100dvh; overflow: hidden; }
   .vue-carte header { max-height: 65dvh; overflow-y: auto; }
   .vue-carte main { flex: 1; min-height: 0; }
