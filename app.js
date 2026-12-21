@@ -258,7 +258,7 @@ function afficherListe(tri) {
   const lignes = resultats.slice(0, visibles);
   const reste = resultats.length - visibles;
   if (!resultats.length) {
-    const cherche = echapper(filtres.mots.trim());
+    const cherche = echapper($("mots").value.trim()); // tout ce qui a été tapé, ville comprise
     $("resultats").innerHTML = cherche
       ? `<div class="vide"><p>Rien pour « ${cherche} » avec ces filtres. Vérifiez l'orthographe, ou cherchez plus loin.</p>
         <button type="button" class="action" id="elargir">Chercher « ${cherche} » partout, à toutes les dates</button></div>`
@@ -266,15 +266,46 @@ function afficherListe(tri) {
         <button type="button" class="action" id="elargir">Voir toutes les sorties à venir</button></div>`;
     return;
   }
-  $("resultats").innerHTML = (tri === "date"
+  const approchants = lignes.filter(e => e.approchant);
+  $("resultats").innerHTML = (lignes[0].score !== undefined // recherche en cours : classées par pertinence, donc sans titres de jours
+    ? (approchants.length < lignes.length ? `<ul class="sorties">${lignes.filter(e => !e.approchant).map(e => ligne(e, true)).join("")}</ul>` : "")
+      + (approchants.length ? `<h2>Résultats approchants</h2><ul class="sorties">${approchants.map(e => ligne(e, true)).join("")}</ul>` : "")
+    : tri === "date"
     ? [...grouper(lignes, e => jourLong(e.quand))]
       .map(([jour, l]) => `<h2>${jour}</h2><ul class="sorties">${l.map(e => ligne(e)).join("")}</ul>`).join("")
     : `<ul class="sorties">${lignes.map(e => ligne(e, true)).join("")}</ul>`)
     + (reste > 0 ? `<button type="button" class="action" id="plus">Afficher plus (${reste.toLocaleString("fr-FR")} restantes)</button>` : "");
 }
 
+// Villes connues : grandes villes de France et communes des vraies sorties. Sert à reconnaître une ville tapée dans la recherche.
+// Noms qui sont aussi des mots courants : jamais pris pour une ville (« tours de magie », « jus d'orange »).
+const MOTS_COMMUNS = new Set(["tours", "nice", "orange", "sens", "vienne", "lens", "digne", "grasse", "bar", "ham", "eu", "rue", "vic", "cours", "mer", "pont", "saint", "sainte", "union"]);
+const cleVille = nom => simplifier(nom).replace(/[^a-z0-9]+/g, " ").trim();
+const VILLES = new Map(); // nom simplifié → { nom, centre, habitants }
+function ajouterVille(nom, centre, habitants, code) {
+  const cle = cleVille(nom);
+  if (!VILLES.has(cle) || VILLES.get(cle).habitants < habitants) VILLES.set(cle, { nom, centre, habitants, code });
+}
+for (const [, departements] of FRANCE) for (const [code, , villes] of departements) for (const [nom, lat, lon, habitants] of villes) ajouterVille(nom, [lat, lon], habitants, code);
+for (const [commune, liste] of grouper(EVENEMENTS.filter(e => e.vrai), e => e.commune)) {
+  if (!VILLES.has(cleVille(commune))) ajouterVille(commune, [liste.reduce((s, e) => s + e.lat, 0) / liste.length, liste.reduce((s, e) => s + e.lon, 0) / liste.length], 0, liste[0].code);
+}
+
+// La ville la plus longue écrite en mots entiers dans la recherche, et le reste de la recherche ; sinon null.
+function trouverVille(recherche) {
+  const texte = ` ${cleVille(recherche)} `;
+  let meilleure = null;
+  for (const cle of VILLES.keys()) {
+    if (cle.length >= 3 && !MOTS_COMMUNS.has(cle) && texte.includes(` ${cle} `) && cle.length > (meilleure?.length ?? 0)) meilleure = cle;
+  }
+  return meilleure && { ...VILLES.get(meilleure), reste: texte.replace(` ${meilleure} `, " ").trim() };
+}
+
 function afficher() {
-  const f = filtres = lireFiltres();
+  const lus = lireFiltres();
+  // Une ville dans la recherche (« concert blagnac ») : on cherche autour d'elle, à 20 km au moins, sans changer le point de départ choisi.
+  const ville = lus.mots.trim() ? trouverVille(lus.mots) : null;
+  const f = filtres = ville ? { ...lus, mots: ville.reste, centre: ville.centre, rayon: lus.rayon === null ? null : Math.max(lus.rayon, 20) } : lus; // la carte suit cette zone
   $("dates").hidden = f.quand !== "dates";
   $("autre-distance").hidden = $("distance").value !== "autre";
   $("autre-prix").hidden = $("prix").value !== "autre";
@@ -289,9 +320,11 @@ function afficher() {
   const presents = new Set((f.mots.trim() ? filtrer(EVENEMENTS, { ...f, types: [], genres: [], mots: "" }) : tousTypes).map(e => e.type));
   for (const c of document.querySelectorAll("[name=type]")) c.parentElement.hidden = !c.checked && !presents.has(c.value);
   visibles = PAR_PAGE;
-  const n = resultats.length;
+  const proches = resultats.filter(e => e.approchant).length, n = resultats.length - proches;
   $("compte").textContent = (n ? `${n.toLocaleString("fr-FR")} sortie${n > 1 ? "s" : ""}` : "Aucune sortie ne correspond")
-    + (f.mots.trim() ? ` pour « ${f.mots.trim()} »` : "");
+    + (f.mots.trim() ? ` pour « ${f.mots.trim()} »` : "")
+    + (ville ? ` autour ${deVille(ville.nom)}${f.rayon !== null ? ` (${f.rayon} km)` : ""}` : "")
+    + (proches ? `, et ${proches.toLocaleString("fr-FR")} approchante${proches > 1 ? "s" : ""}` : "");
   afficherListe(f.tri);
   cadrer(f.rayon, f.centre);
   dessinerCarte();
@@ -453,11 +486,35 @@ $("regions").addEventListener("click", ev => {
   partirDe(deVille(nom), [lat, lon]);
 });
 
-let cartePoint, point;
+let cartePoint, point, villePointee = null; // villePointee : nom de la ville où le point a été posé, tant qu'on ne l'a pas bougé
 $("placer").hidden = !window.L;
-$("placer").addEventListener("click", () => {
+$("placer").addEventListener("click", () => ouvrirCartePoint());
+
+// Carte pour choisir son point. Avec une ville : le point y est déjà posé, il reste à valider (ou à le déplacer).
+function ouvrirCartePoint(ville) {
   montrerCartePoint(true);
-  if (cartePoint) return cartePoint.invalidateSize();
+  if (!cartePoint) creerCartePoint();
+  else cartePoint.invalidateSize();
+  if (!ville) return;
+  cartePoint.setView(ville.centre, 13);
+  poserPoint(L.latLng(ville.centre));
+  villePointee = ville.nom;
+  $("point-message").textContent = `Point posé sur ${ville.nom}. Déplacez-le si besoin, puis validez.`;
+}
+
+function poserPoint(latlng) {
+  $("valider-point").disabled = false;
+  if (point) return point.setLatLng(latlng);
+  point = L.marker(latlng, { draggable: true, title: "Votre point de départ", icon: L.divIcon({ className: "repere depart", iconSize: [30, 30] }) }).addTo(cartePoint);
+  let avant;
+  point.on("dragstart", () => { avant = point.getLatLng(); });
+  point.on("dragend", () => {
+    if (!dansContour([point.getLatLng().lat, point.getLatLng().lng], CONTOUR)) { point.setLatLng(avant); $("point-message").textContent = "Choisissez un point en France."; }
+    else { villePointee = null; $("point-message").textContent = ""; }
+  });
+}
+
+function creerCartePoint() {
   cartePoint = carteDeFrance("carte-point").setView([46.2, 2.2], 5);
   const enFrance = ({ lat, lng }) => {
     const oui = dansContour([lat, lng], CONTOUR);
@@ -466,18 +523,56 @@ $("placer").addEventListener("click", () => {
   };
   cartePoint.on("click", ({ latlng }) => {
     if (!enFrance(latlng)) return;
-    if (point) return point.setLatLng(latlng);
-    point = L.marker(latlng, { draggable: true, title: "Votre point de départ", icon: L.divIcon({ className: "repere depart", iconSize: [30, 30] }) }).addTo(cartePoint);
-    let avant;
-    point.on("dragstart", () => { avant = point.getLatLng(); });
-    point.on("dragend", () => { if (!enFrance(point.getLatLng())) point.setLatLng(avant); });
-    $("valider-point").disabled = false;
+    poserPoint(latlng);
+    villePointee = null;
   });
-});
+}
 $("retour-villes").addEventListener("click", () => montrerCartePoint(false));
 $("valider-point").addEventListener("click", () => {
   const { lat, lng } = point.getLatLng();
-  partirDe("de mon point sur la carte", [lat, lng]);
+  partirDe(villePointee ? deVille(villePointee) : "de mon point sur la carte", [lat, lng]);
+});
+
+// --- Ville tapée : nos villes tout de suite, puis toutes les communes de France (geo.api.gouv.fr) ---
+let minuterieVille, numeroDemande = 0, villesProposees = [];
+function proposerVilles(liste, message = "") {
+  villesProposees = liste;
+  $("ville-choix").innerHTML = liste.map((v, i) => `<button type="button" data-choix="${i}">${echapper(v.nom)}${v.code ? ` (${echapper(v.code)})` : ""}</button>`).join("");
+  $("ville-message").textContent = message;
+}
+$("ville-cherchee").addEventListener("input", () => {
+  clearTimeout(minuterieVille);
+  const tape = $("ville-cherchee").value.trim();
+  numeroDemande++; // une réponse arrivée après une nouvelle frappe est ignorée
+  if (tape.length < 2) return proposerVilles([]);
+  const cle = cleVille(tape);
+  const connues = [...VILLES.values()].filter(v => cleVille(v.nom).startsWith(cle)).sort((x, y) => y.habitants - x.habitants).slice(0, 6);
+  proposerVilles(connues);
+  const numero = numeroDemande;
+  minuterieVille = setTimeout(async () => {
+    let communes = null;
+    try {
+      const reponse = await fetch(`https://geo.api.gouv.fr/communes?nom=${encodeURIComponent(tape)}&fields=nom,centre,codeDepartement&boost=population&limit=6`);
+      if (reponse.ok) communes = await reponse.json();
+    } catch { /* hors ligne : on garde nos villes */ }
+    if (numero !== numeroDemande) return;
+    // Données venues d'ailleurs : on ne garde que des noms et des positions valides, en France métropolitaine.
+    const trouvees = (Array.isArray(communes) ? communes : []).map(c => ({
+      nom: String(c?.nom ?? ""), code: String(c?.codeDepartement ?? ""),
+      centre: [Number(c?.centre?.coordinates?.[1]), Number(c?.centre?.coordinates?.[0])],
+    })).filter(v => v.nom && Number.isFinite(v.centre[0]) && Number.isFinite(v.centre[1]) && dansContour(v.centre, CONTOUR));
+    const liste = trouvees.length ? trouvees : connues;
+    proposerVilles(liste, liste.length ? "" : `Pas de ville « ${tape} » en France. Vérifiez l'orthographe, ou placez un point sur la carte.`);
+  }, 250);
+});
+$("ville-cherchee").addEventListener("keydown", ev => {
+  if (ev.key === "Enter" && villesProposees.length) $("ville-choix").querySelector("button").click(); // Entrée : la première ville proposée
+});
+$("ville-choix").addEventListener("click", ev => {
+  const ville = villesProposees[ev.target.closest("[data-choix]")?.dataset.choix];
+  if (!ville) return;
+  if (window.L) ouvrirCartePoint(ville);
+  else partirDe(deVille(ville.nom), ville.centre); // sans carte : on part directement de la ville
 });
 
 $("geoloc").addEventListener("click", () => {
@@ -509,6 +604,24 @@ function montrerVue(surCarte) {
   if (carte) carte.invalidateSize();
 }
 $("bascule").addEventListener("click", () => montrerVue(!document.body.classList.contains("vue-carte")));
+
+// Fond figé quand une fenêtre ou le menu du téléphone est ouvert. Sur iPhone, Safari laisse bouger la page malgré overflow: hidden :
+// on épingle donc la page à sa position (position: fixed), puis on la remet exactement au même endroit à la fermeture.
+let figeeA = null;
+function figerFond() {
+  const ouvert = !!document.querySelector("dialog[open]") || $("nav").classList.contains("ouvert");
+  if (ouvert && figeeA === null) {
+    figeeA = scrollY;
+    Object.assign(document.body.style, { position: "fixed", top: `-${figeeA}px`, left: "0", right: "0" });
+  } else if (!ouvert && figeeA !== null) {
+    Object.assign(document.body.style, { position: "", top: "", left: "", right: "" });
+    scrollTo(0, figeeA);
+    figeeA = null;
+  }
+}
+const surveiller = new MutationObserver(figerFond);
+for (const fenetre of document.querySelectorAll("dialog")) surveiller.observe(fenetre, { attributes: true, attributeFilter: ["open"] });
+surveiller.observe($("nav"), { attributes: true, attributeFilter: ["class"] });
 
 // Flèche « revenir en haut » : visible dès que le bandeau de recherche est sorti de l'écran.
 new IntersectionObserver(([bandeau]) => { $("haut").hidden = bandeau.isIntersecting; }).observe(document.querySelector("header"));

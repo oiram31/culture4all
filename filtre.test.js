@@ -59,7 +59,7 @@ const agenda = [
   sortie("Quartet de jazz", "concert", { lieu: "Cave à musique", commune: "Albi", organisateur: "Association Jazz'Albi" }),
   sortie("Le Petit Renard", "jeune", { lieu: "Médiathèque", commune: "L'Union", avec: "Une marionnettiste" }),
 ];
-const trouve = mots => filtrer(agenda, { ...base, mots }, maintenant).map(e => e.titre);
+const trouve = mots => filtrer(agenda, { ...base, mots }, maintenant).filter(e => !e.approchant).map(e => e.titre); // résultats exacts
 assert.deepEqual(trouve("antigone"), ["Antigone, version courte"]); // titre
 assert.deepEqual(trouve("Théâtre de quartier"), ["Antigone, version courte"]); // lieu, « de » ignoré
 assert.deepEqual(trouve("cinéma de blagnac"), ["Nuit du court métrage"]); // type + commune
@@ -80,6 +80,13 @@ assert.equal(filtrer(photo, { ...base, mots: "<b>gras</b>" }, maintenant).length
 assert.equal(filtrer(photo, { ...base, mots: "photographes" }, maintenant).length, 1);
 assert.equal(trouve("   ").length, 4); // espaces seuls : pas de filtre
 assert.equal(trouve("de la").length, 4); // que des petits mots : pas de filtre
+
+// Pertinence : le titre passe avant le reste ; avec plusieurs mots, ceux qui n'en ont qu'une partie viennent après, marqués « approchant »
+const tout2 = mots => filtrer(agenda, { ...base, mots }, maintenant).map(e => [e.titre, !!e.approchant]);
+assert.deepEqual(tout2("jazz renard"), [["Quartet de jazz", true], ["Le Petit Renard", true]]); // aucun n'a les 2 mots : les deux, approchants
+assert.deepEqual(tout2("jazz albi"), [["Quartet de jazz", false]]); // tous les mots : exact, et les sorties sans aucun des mots sont écartées
+const classement = [sortie("Concert en plein air", "concert", { lieu: "Parc" }), sortie("Soirée", "concert", { lieu: "Salle Concert" }), sortie("Jazz", "concert", { presentation: "un concert" })];
+assert.deepEqual(filtrer(classement, { ...base, mots: "concert" }, maintenant).map(e => e.titre), ["Concert en plein air", "Soirée", "Jazz"]); // titre, puis lieu, puis description
 
 // nettoyer : données hostiles ou mal formées venant d'une source
 global.TYPES = { theatre: "Théâtre" };

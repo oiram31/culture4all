@@ -131,9 +131,38 @@ const bonType = (e, f) => !f.types.length && !f.genres?.length || f.types.includ
 
 // Les filtres se cumulent. Une liste vide, ou null pour rayon, prixMax et age, veut dire "peu importe".
 // Chaque résultat reçoit `km` et `quand` (premier moment où y aller).
+// Pertinence d'une sortie pour la recherche : chaque mot trouvé vaut 3 dans le titre, 2 dans le lieu ou les artistes, 1 ailleurs.
+// La phrase entière dans le titre ajoute 5. `trouves` = nombre de mots trouvés.
+const titres = new WeakMap(), lieux = new WeakMap();
+const enCache = (cache, e, texte) => { if (!cache.has(e)) cache.set(e, simplifier(texte())); return cache.get(e); };
+function pertinence(e, formes, phrase) {
+  const titre = enCache(titres, e, () => e.titre);
+  const lieu = enCache(lieux, e, () => [e.lieu, e.commune, e.avec, e.organisateur].join(" "));
+  let score = phrase && titre.includes(phrase) ? 5 : 0, trouves = 0;
+  for (const variantes of formes) {
+    const dans = texte => variantes.some(v => texte.includes(v));
+    const points = dans(titre) ? 3 : dans(lieu) ? 2 : dans(texteDe(e)) ? 1 : 0;
+    score += points;
+    trouves += points > 0;
+  }
+  return { score, trouves };
+}
+
+// Avec une recherche : d'abord les sorties qui ont tous les mots, les plus pertinentes en tête ;
+// puis, marquées `approchant`, celles qui en ont au moins la moitié (recherche de 2 mots ou plus).
 function filtrer(evenements, f, maintenant = new Date()) {
   const [de, a] = periode(f.quand, maintenant, f.du, f.au);
   const formes = f.mots.trim() ? formesCherchees(f.mots, evenements) : [];
+  const phrase = formes.length > 1 ? simplifier(f.mots.trim()) : "";
+  const minimum = formes.length > 1 ? Math.ceil(formes.length / 2) : formes.length;
+  const notes = new Map();
+  const note = e => {
+    if (!formes.length) return true;
+    const n = pertinence(e, formes, phrase);
+    if (n.trouves < minimum) return false;
+    notes.set(e, n);
+    return true;
+  };
   const prix = e => e.prix === undefined ? Infinity : e.prix ?? 0; // libre (null) = sans payer ; inconnu (undefined) = classé en dernier quand on trie par prix
   const tris = { date: () => 0, distance: (x, y) => x.km - y.km, prix: (x, y) => prix(x) - prix(y) };
   return evenements
@@ -142,10 +171,15 @@ function filtrer(evenements, f, maintenant = new Date()) {
       && (f.age === null || e.ageMin <= f.age)
       && (!f.fauteuil || e.fauteuil)
       && auBonMoment(e, f.moments)
-      && formes.every(variantes => variantes.some(v => texteDe(e).includes(v))))
-    .map(e => ({ ...e, km: distanceKm(f.centre, [e.lat, e.lon]) }))
+      && note(e))
+    .map(e => {
+      const n = notes.get(e);
+      return { ...e, km: distanceKm(f.centre, [e.lat, e.lon]), ...(n && { score: n.score, approchant: n.trouves < formes.length }) };
+    })
     .filter(e => (f.rayon === null || e.km <= f.rayon) && (e.quand = premiereDate(e, de, a, f.jours)))
-    .sort((x, y) => tris[f.tri](x, y) || x.quand - y.quand);
+    .sort((x, y) => (x.approchant ?? false) - (y.approchant ?? false)
+      || (f.tri === "date" && formes.length ? (y.score - x.score) : tris[f.tri](x, y))
+      || x.quand - y.quand);
 }
 
 // Contrôle d'un événement à son arrivée (porte d'entrée des données) : null s'il est inutilisable.
