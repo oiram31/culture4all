@@ -163,6 +163,7 @@ a.action { display: block; text-align: center; text-decoration: none; }
 .epingle .fond { fill: var(--c); stroke: #fff; stroke-width: 2; }
 .epingle .picto { fill: none; stroke: #fff; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .leaflet-popup-content button { display: block; width: 100%; padding: .5rem 0 0; border: 0; background: none; color: var(--titre); text-align: left; text-decoration: underline; }
+.leaflet-popup-content .zoomer { font-weight: 700; } /* « + N autres : zoomer ici » */
 
 .apercu { display: flex; align-items: center; gap: .6rem; width: max-content; max-width: 15rem; padding: .4rem; border: 0; border-radius: 8px; color: var(--encre); font-size: .8rem; line-height: 1.3; white-space: normal; box-shadow: 0 2px 10px #14263b59; }
 .apercu .visuel { flex: none; width: 3rem; border-radius: 5px; }

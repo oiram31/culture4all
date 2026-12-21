@@ -90,7 +90,7 @@ function cadrer(rayon, centre) {
 }
 
 // Trop de points seraient illisibles et lents : on regroupe par lieu, sinon par commune, sinon par département.
-const MAX_REPERES = 100;
+const MAX_REPERES = 300;
 const REGROUPEMENTS = [e => `${e.lat},${e.lon}`, e => `${e.commune} ${e.code}`, e => e.code];
 
 // Dessins des repères, dans un carré de 24
@@ -113,7 +113,7 @@ const epingle = type => L.divIcon({
 });
 
 // Mini-aperçu quand la souris reste sur un point. Pas au doigt : toucher ouvre déjà la bulle.
-const DELAI_APERCU = 500; // ms
+const DELAI_APERCU = 150; // ms
 const SOURIS = matchMedia("(hover: hover)");
 let apercu, minuterieApercu;
 
@@ -164,11 +164,27 @@ function dessinerCarte() {
         : L.divIcon({ className: `repere ${groupe.every(([x]) => x.type === e.type) ? e.type : ""}`, html: n, iconSize: [taille, taille] }),
     }).addTo(calque);
     repere.getElement().setAttribute("aria-label", `${nom} : ${n} sortie${n > 1 ? "s" : ""}`);
-    if (niveau === 0) preparerApercu(repere, e, n);
-    if (niveau > 0) repere.on("click", () => carte.setView([e.lat, e.lon], carte.getZoom() + 2));
-    else repere.bindPopup(`<strong>${echapper(nom)}</strong>`
-      + groupe.map(([x]) => `<button type="button" data-id="${echapper(x.id)}">${enDate(x.quand, { month: "short" })} : ${echapper(x.titre)}</button>`).join(""), { maxHeight: 240 });
+    repere.sorties = new Set(groupe.map(([x]) => x.id)); // pour l'ouvrir depuis la liste
+    preparerApercu(repere, e, n);
+    repere.bindPopup(() => bulle(nom, groupe, e), { maxHeight: 240 }); // écrite au clic seulement : un groupe peut compter des centaines de sorties
   }
+}
+
+// Bulle d'un point ou d'un groupe : ses sorties (les 50 premières), et de quoi zoomer s'il y en a plus.
+const MAX_BULLE = 50;
+function bulle(nom, groupe, e) {
+  const reste = groupe.length - MAX_BULLE;
+  return `<strong>${echapper(nom)}</strong>`
+    + groupe.slice(0, MAX_BULLE).map(([x]) => `<button type="button" data-id="${echapper(x.id)}">${enDate(x.quand, { month: "short" })} : ${echapper(x.titre)}</button>`).join("")
+    + (reste > 0 ? `<button type="button" class="zoomer" data-lat="${e.lat}" data-lon="${e.lon}">+ ${reste.toLocaleString("fr-FR")} autres : zoomer ici</button>` : "");
+}
+
+// Clic sur une sortie de la liste : sa fiche s'ouvre, et la carte (si elle est visible à côté) se centre sur elle, bulle ouverte.
+function montrerSurCarte(e) {
+  if (!carte || !$("carte").offsetWidth) return;
+  carte.closePopup();
+  carte.setView([e.lat, e.lon], Math.max(carte.getZoom(), 15), { animate: false }); // redessine la carte (moveend)
+  calque.eachLayer(repere => { if (repere.sorties?.has(e.id)) repere.openPopup(); });
 }
 
 // --- Filtres ---
@@ -358,7 +374,12 @@ document.addEventListener("click", ev => {
   const bouton = ev.target.closest("[data-id]");
   if (bouton) {
     const e = PAR_ID.get(Number(bouton.dataset.id));
+    if (bouton.closest("#resultats")) montrerSurCarte(e);
     ouvrirFiche({ ...e, km: distanceKm(depart.centre, [e.lat, e.lon]) });
+  }
+  if (ev.target.classList.contains("zoomer")) {
+    carte.closePopup();
+    carte.setView([Number(ev.target.dataset.lat), Number(ev.target.dataset.lon)], carte.getZoom() + 2, { animate: false });
   }
   if (ev.target.tagName === "DIALOG") ev.target.close(); // clic sur le fond
   if (ev.target.id === "plus") {
