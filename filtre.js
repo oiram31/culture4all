@@ -125,11 +125,11 @@ function formesCherchees(recherche, evenements) {
 function filtrer(evenements, f, maintenant = new Date()) {
   const [de, a] = periode(f.quand, maintenant, f.du, f.au);
   const formes = f.mots.trim() ? formesCherchees(f.mots, evenements) : [];
-  const prix = e => e.prix === undefined ? Infinity : e.prix ?? 0; // libre (null) = sans payer ; inconnu (undefined) = écarté par un prix maximum, classé en dernier
+  const prix = e => e.prix === undefined ? Infinity : e.prix ?? 0; // libre (null) = sans payer ; inconnu (undefined) = classé en dernier quand on trie par prix
   const tris = { date: () => 0, distance: (x, y) => x.km - y.km, prix: (x, y) => prix(x) - prix(y) };
   return evenements
     .filter(e => (!f.types.length || f.types.includes(e.type))
-      && (f.prixMax === null || prix(e) <= f.prixMax)
+      && (f.prixMax === null || e.prix === undefined || prix(e) <= f.prixMax) // prix inconnu : gardé quel que soit le prix choisi
       && (f.age === null || e.ageMin <= f.age)
       && (!f.fauteuil || e.fauteuil)
       && auBonMoment(e, f.moments)

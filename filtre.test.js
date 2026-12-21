@@ -106,7 +106,7 @@ assert.deepEqual(["https://img.fr/a.jpg", "http://img.fr/a.jpg", "javascript:x",
 const jourVrai = { ...agenda[0], id: 9, vrai: true, prix: undefined, sansHeure: true, debut: "2026-12-20T00:00" };
 const avecVraie = [...agenda, jourVrai];
 assert.ok(filtrer(avecVraie, base, maintenant).some(e => e.id === 9));
-assert.ok(!filtrer(avecVraie, { ...base, prixMax: 100 }, maintenant).some(e => e.id === 9));
+assert.ok(filtrer(avecVraie, { ...base, prixMax: 0 }, maintenant).some(e => e.id === 9)); // prix inconnu : gardé même pour « gratuit »
 assert.equal(filtrer(avecVraie, { ...base, tri: "prix" }, maintenant).at(-1).id, 9);
 assert.ok(filtrer(avecVraie, { ...base, moments: ["soir"] }, maintenant).some(e => e.id === 9));
 

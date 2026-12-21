@@ -198,8 +198,8 @@ function lireFiltres() {
 }
 
 // Image fournie par la source, sinon l'illustration du type. alt vide : le titre est juste à côté.
-// shortcut: pas encore d'illustration pour festival, atelier et autre (bloc de couleur) : ajouter images/<type>.webp puis le type ici
-const ILLUSTRES = new Set(["theatre", "lecture", "concert", "expo", "jeune", "danse", "cinema", "conference"]);
+// shortcut: pas encore d'illustration pour « autre » (bloc de couleur) : ajouter images/autre.webp puis le type ici
+const ILLUSTRES = new Set(["theatre", "lecture", "concert", "expo", "jeune", "danse", "cinema", "conference", "atelier", "festival"]);
 function visuel(e) {
   const image = e.image || (ILLUSTRES.has(e.type) && `images/${e.type}.webp`);
   // Image d'un autre site : sans « referrer », ce site ne sait pas quelle page l'affiche (et certains refusent sinon).
