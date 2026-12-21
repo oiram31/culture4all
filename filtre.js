@@ -76,11 +76,54 @@ function auBonMoment(e, moments) {
 
 const simplifier = texte => texte.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
+// --- Recherche : titre, lieu, commune, artistes, organisateur, type ---
+// Mots ajoutés à chaque type : « film » trouve le cinéma, « musique » les concerts, « enfant » le jeune public…
+const SYNONYMES = {
+  theatre: "piece comedie spectacle", lecture: "livre conte poesie auteur", concert: "musique chanson",
+  expo: "exposition musee photo peinture", jeune: "enfant famille spectacle", danse: "ballet spectacle",
+  cinema: "cine film projection seance", conference: "conf rencontre debat", festival: "fete",
+};
+const MOTS_VIDES = new Set(["de", "du", "des", "la", "le", "les", "l", "d", "a", "au", "aux", "en", "et", "un", "une", "pour", "avec"]);
+const textes = new WeakMap(); // texte de recherche de chaque événement, calculé une fois
+const texteDe = e => {
+  if (!textes.has(e)) textes.set(e, simplifier([e.titre, e.accroche, e.presentation, e.avec, e.lieu, e.commune, e.organisateur, TYPES[e.type], SYNONYMES[e.type]].join(" ")));
+  return textes.get(e);
+};
+const vocabulaires = new WeakMap(); // tous les mots connus d'une liste d'événements
+const vocabulaireDe = evenements => {
+  if (!vocabulaires.has(evenements)) vocabulaires.set(evenements, new Set(evenements.flatMap(e => texteDe(e).split(/[^a-z0-9]+/))));
+  return vocabulaires.get(evenements);
+};
+
+// Nombre de lettres à changer, ajouter ou enlever pour passer d'un mot à l'autre (on s'arrête à 2).
+function ecart(x, y) {
+  if (Math.abs(x.length - y.length) > 1) return 2;
+  let avant = Array.from({ length: y.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= x.length; i++) {
+    const ligne = [i];
+    for (let j = 1; j <= y.length; j++) ligne[j] = Math.min(avant[j] + 1, ligne[j - 1] + 1, avant[j - 1] + (x[i - 1] !== y[j - 1]));
+    avant = ligne;
+  }
+  return avant[y.length];
+}
+
+// Chaque mot cherché devient une liste de formes acceptées : le mot (sans s ni x final),
+// et, s'il n'existe nulle part, les mots connus à une faute de frappe près (« teatre » → « theatre »).
+function formesCherchees(recherche, evenements) {
+  const vocabulaire = vocabulaireDe(evenements);
+  const connus = [...vocabulaire];
+  return simplifier(recherche).split(/[^a-z0-9]+/).filter(m => m.length > 1 && !MOTS_VIDES.has(m)).map(m => {
+    const mot = m.length > 4 ? m.replace(/[sx]$/, "") : m; // pas sur les mots courts : « gras » deviendrait « gra » (photographe)
+    if (mot.length < 5 || connus.some(v => v.includes(mot))) return [mot];
+    return [mot, ...connus.filter(v => v.length >= 4 && ecart(mot, v) === 1)];
+  });
+}
+
 // Les filtres se cumulent. Une liste vide, ou null pour rayon, prixMax et age, veut dire "peu importe".
 // Chaque résultat reçoit `km` et `quand` (premier moment où y aller).
 function filtrer(evenements, f, maintenant = new Date()) {
   const [de, a] = periode(f.quand, maintenant, f.du, f.au);
-  const mots = simplifier(f.mots).split(/\s+/).filter(Boolean);
+  const formes = f.mots.trim() ? formesCherchees(f.mots, evenements) : [];
   const prix = e => e.prix ?? 0; // participation libre = accessible sans payer
   const tris = { date: () => 0, distance: (x, y) => x.km - y.km, prix: (x, y) => prix(x) - prix(y) };
   return evenements
@@ -88,14 +131,10 @@ function filtrer(evenements, f, maintenant = new Date()) {
       && (f.prixMax === null || prix(e) <= f.prixMax)
       && (f.age === null || e.ageMin <= f.age)
       && (!f.fauteuil || e.fauteuil)
-      && auBonMoment(e, f.moments))
+      && auBonMoment(e, f.moments)
+      && formes.every(variantes => variantes.some(v => texteDe(e).includes(v))))
     .map(e => ({ ...e, km: distanceKm(f.centre, [e.lat, e.lon]) }))
     .filter(e => (f.rayon === null || e.km <= f.rayon) && (e.quand = premiereDate(e, de, a, f.jours)))
-    .filter(e => {
-      if (!mots.length) return true;
-      const texte = simplifier([e.titre, e.accroche, e.presentation, e.avec, e.lieu, e.commune, TYPES[e.type]].join(" "));
-      return mots.every(m => texte.includes(m));
-    })
     .sort((x, y) => tris[f.tri](x, y) || x.quand - y.quand);
 }
 

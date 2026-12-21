@@ -49,6 +49,36 @@ assert.equal(chercher({ quand: "7j", types: ["expo"], jours: [3] })[0].quand.get
 assert.equal(chercher({ quand: "7j", types: ["expo"] }, new Date(2026, 11, 20, 19))[0].quand.getDate(), 21);
 assert.deepEqual(titres({ types: ["expo"] }, new Date(2026, 11, 20, 19)), []);
 
+// Barre de recherche
+const sortie = (titre, type, plus) => ({ ...ev(titre, type, 0, "2026-12-20T20:00"), ...plus });
+const agenda = [
+  sortie("Nuit du court métrage", "cinema", { lieu: "Cinéma Le Rex", commune: "Blagnac", avec: "Trois réalisateurs" }),
+  sortie("Antigone, version courte", "theatre", { lieu: "Théâtre de quartier", commune: "Toulouse", avec: "Compagnie Trois Manteaux" }),
+  sortie("Quartet de jazz", "concert", { lieu: "Cave à musique", commune: "Albi", organisateur: "Association Jazz'Albi" }),
+  sortie("Le Petit Renard", "jeune", { lieu: "Médiathèque", commune: "L'Union", avec: "Une marionnettiste" }),
+];
+const trouve = mots => filtrer(agenda, { ...base, mots }, maintenant).map(e => e.titre);
+assert.deepEqual(trouve("antigone"), ["Antigone, version courte"]); // titre
+assert.deepEqual(trouve("Théâtre de quartier"), ["Antigone, version courte"]); // lieu, « de » ignoré
+assert.deepEqual(trouve("cinéma de blagnac"), ["Nuit du court métrage"]); // type + commune
+assert.deepEqual(trouve("trois manteaux"), ["Antigone, version courte"]); // artistes
+assert.deepEqual(trouve("jazz'albi"), ["Quartet de jazz"]); // organisateur, apostrophe
+assert.deepEqual(trouve("ciné"), ["Nuit du court métrage"]); // début de mot
+assert.deepEqual(trouve("film"), ["Nuit du court métrage"]); // synonyme du type
+assert.deepEqual(trouve("musique"), ["Quartet de jazz"]);
+assert.deepEqual(trouve("enfants"), ["Le Petit Renard"]); // pluriel + synonyme
+assert.deepEqual(trouve("concerts"), ["Quartet de jazz"]); // pluriel
+assert.deepEqual(trouve("ANTIGONNE"), ["Antigone, version courte"]); // une faute de frappe
+assert.deepEqual(trouve("teatre toulouse"), ["Antigone, version courte"]);
+assert.deepEqual(trouve("l'union"), ["Le Petit Renard"]);
+assert.deepEqual(trouve("trois"), ["Nuit du court métrage", "Antigone, version courte"]); // tous les mots du texte
+assert.deepEqual(trouve("zzzzzz"), []);
+const photo = [sortie("Lumières du canal", "expo", { presentation: "Quarante tirages d'un photographe" })];
+assert.equal(filtrer(photo, { ...base, mots: "<b>gras</b>" }, maintenant).length, 0); // « b » ignoré, « gras » ne devient pas « gra » (photographe)
+assert.equal(filtrer(photo, { ...base, mots: "photographes" }, maintenant).length, 1);
+assert.equal(trouve("   ").length, 4); // espaces seuls : pas de filtre
+assert.equal(trouve("de la").length, 4); // que des petits mots : pas de filtre
+
 // nettoyer : données hostiles ou mal formées venant d'une source
 global.TYPES = { theatre: "Théâtre" };
 const { nettoyer } = require("./filtre.js");

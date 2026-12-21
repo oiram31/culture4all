@@ -223,8 +223,12 @@ function afficherListe(tri) {
   const lignes = resultats.slice(0, visibles);
   const reste = resultats.length - visibles;
   if (!resultats.length) {
-    $("resultats").innerHTML = `<div class="vide"><p>Enlevez un filtre, choisissez une distance plus grande ou une période plus longue.</p>
-      <button type="button" class="action" id="elargir">Voir toutes les sorties de l'année</button></div>`;
+    const cherche = echapper(filtres.mots.trim());
+    $("resultats").innerHTML = cherche
+      ? `<div class="vide"><p>Rien pour « ${cherche} » avec ces filtres. Vérifiez l'orthographe, ou cherchez plus loin.</p>
+        <button type="button" class="action" id="elargir">Chercher « ${cherche} » partout, toute l'année</button></div>`
+      : `<div class="vide"><p>Enlevez un filtre, choisissez une distance plus grande ou une période plus longue.</p>
+        <button type="button" class="action" id="elargir">Voir toutes les sorties de l'année</button></div>`;
     return;
   }
   $("resultats").innerHTML = (tri === "date"
@@ -240,17 +244,19 @@ function afficher() {
   $("autre-distance").hidden = $("distance").value !== "autre";
   $("autre-prix").hidden = $("prix").value !== "autre";
   $("lieu").textContent = depart.phrase;
-  const caches = f.moments.length + f.jours.length + (f.mots.trim() !== "") + (f.age !== null) + f.fauteuil;
+  const caches = f.moments.length + f.jours.length + (f.age !== null) + f.fauteuil;
   $("nb").textContent = caches ? `(${caches})` : "";
 
   const tousTypes = filtrer(EVENEMENTS, { ...f, types: [] });
   resultats = f.types.length ? tousTypes.filter(e => f.types.includes(e.type)) : tousTypes;
   // Un type sans aucune sortie disparaît, sauf s'il est coché : il faut pouvoir le décocher.
-  const presents = new Set(tousTypes.map(e => e.type));
+  // Sans tenir compte de la recherche : sinon les boutons disparaîtraient à chaque lettre tapée.
+  const presents = new Set((f.mots.trim() ? filtrer(EVENEMENTS, { ...f, types: [], mots: "" }) : tousTypes).map(e => e.type));
   for (const c of document.querySelectorAll("[name=type]")) c.parentElement.hidden = !c.checked && !presents.has(c.value);
   visibles = PAR_PAGE;
   const n = resultats.length;
-  $("compte").textContent = n ? `${n.toLocaleString("fr-FR")} sortie${n > 1 ? "s" : ""}` : "Aucune sortie ne correspond";
+  $("compte").textContent = (n ? `${n.toLocaleString("fr-FR")} sortie${n > 1 ? "s" : ""}` : "Aucune sortie ne correspond")
+    + (f.mots.trim() ? ` pour « ${f.mots.trim()} »` : "");
   afficherListe(f.tri);
   cadrer(f.rayon, f.centre);
   dessinerCarte();
@@ -322,9 +328,10 @@ document.addEventListener("click", ev => {
     document.querySelectorAll("#resultats .sortie")[premierNouveau].focus({ preventScroll: true });
   }
   if (ev.target.id === "elargir") {
-    const garde = depart;
+    const garde = depart, mots = $("mots").value;
     $("filtres").reset();
     depart = garde;
+    $("mots").value = mots; // on élargit la recherche, on ne l'efface pas
     $("quand").value = "1a";
     $("distance").value = "";
     $("filtres").dispatchEvent(new Event("input"));
@@ -338,6 +345,9 @@ $("filtres").addEventListener("input", ev => {
   // Prêt à écrire, sans effacer le nombre proposé
   if (ev.target.value === "autre") (ev.target.id === "prix" ? $("euros") : $("km")).select();
 });
+// La barre de recherche est hors du formulaire (au-dessus des sorties) : ses frappes n'y remontent pas.
+$("mots").addEventListener("input", afficher);
+$("mots").addEventListener("keydown", ev => { if (ev.key === "Enter") ev.target.blur(); }); // téléphone : ferme le clavier pour voir les résultats
 
 // --- Choix du point de départ, pour la recherche ou pour les préférences du compte ---
 const pourRecherche = choix => { depart = choix; afficher(); };
