@@ -1,6 +1,6 @@
 const TYPES = {
-  theatre: "Théâtre", lecture: "Lecture", concert: "Concert", expo: "Exposition", jeune: "Jeune public",
-  danse: "Danse", cinema: "Cinéma", conference: "Conférence", festival: "Festival",
+  theatre: "Spectacle", lecture: "Lecture", concert: "Concert", expo: "Exposition", jeune: "Jeune public",
+  danse: "Danse", cinema: "Cinéma", conference: "Conférence", festival: "Festival", atelier: "Atelier", autre: "Autre",
 };
 const MOMENTS = { matin: [0, 12], apresmidi: [12, 18], soir: [18, 24] };
 const DERNIER_JOUR = 365;
@@ -56,7 +56,7 @@ function dansContour([lat, lon], contour) {
 // Premier moment où aller à la sortie dans la période, un des jours voulus (0 = dimanche), ou null.
 function premiereDate(e, de, a, jours) {
   const debut = new Date(e.debut);
-  const fin = new Date(e.fin || e.debut);
+  const fin = e.fin ? new Date(e.fin) : e.sansHeure ? aJour(debut, 0, true) : debut; // sans horaire : valable toute la journée
   let d = debut < de ? de : debut;
   while (d <= fin && d <= a) {
     const fermeture = new Date(d);
@@ -69,6 +69,7 @@ function premiereDate(e, de, a, jours) {
 }
 
 function auBonMoment(e, moments) {
+  if (e.sansHeure) return true; // horaire inconnu : on ne l'écarte pas
   const ouvre = new Date(e.debut).getHours();
   const ferme = e.fin ? new Date(e.fin).getHours() : ouvre + 0.5;
   return !moments.length || moments.some(m => ouvre < MOMENTS[m][1] && ferme > MOMENTS[m][0]);
@@ -79,9 +80,9 @@ const simplifier = texte => texte.normalize("NFD").replace(/[\u0300-\u036f]/g, "
 // --- Recherche : titre, lieu, commune, artistes, organisateur, type ---
 // Mots ajoutés à chaque type : « film » trouve le cinéma, « musique » les concerts, « enfant » le jeune public…
 const SYNONYMES = {
-  theatre: "piece comedie spectacle", lecture: "livre conte poesie auteur", concert: "musique chanson",
+  theatre: "theatre piece comedie cirque", lecture: "livre conte poesie auteur", concert: "musique chanson",
   expo: "exposition musee photo peinture", jeune: "enfant famille spectacle", danse: "ballet spectacle",
-  cinema: "cine film projection seance", conference: "conf rencontre debat", festival: "fete",
+  cinema: "cine film projection seance", conference: "conf rencontre debat", festival: "fete", atelier: "stage cours initiation",
 };
 const MOTS_VIDES = new Set(["de", "du", "des", "la", "le", "les", "l", "d", "a", "au", "aux", "en", "et", "un", "une", "pour", "avec"]);
 const textes = new WeakMap(); // texte de recherche de chaque événement, calculé une fois
@@ -124,7 +125,7 @@ function formesCherchees(recherche, evenements) {
 function filtrer(evenements, f, maintenant = new Date()) {
   const [de, a] = periode(f.quand, maintenant, f.du, f.au);
   const formes = f.mots.trim() ? formesCherchees(f.mots, evenements) : [];
-  const prix = e => e.prix ?? 0; // participation libre = accessible sans payer
+  const prix = e => e.prix === undefined ? Infinity : e.prix ?? 0; // libre (null) = sans payer ; inconnu (undefined) = écarté par un prix maximum, classé en dernier
   const tris = { date: () => 0, distance: (x, y) => x.km - y.km, prix: (x, y) => prix(x) - prix(y) };
   return evenements
     .filter(e => (!f.types.length || f.types.includes(e.type))
@@ -144,10 +145,12 @@ const positifOuNull = x => Number.isFinite(x) && x >= 0 ? x : null;
 function nettoyer(e) {
   if (!e || !Object.hasOwn(TYPES, e.type) || !Number.isInteger(e.id) || !/^(\d{2,3}|2A|2B)$/.test(e.code)
     || !Number.isFinite(e.lat) || !Number.isFinite(e.lon)
-    || (e.prix !== null && positifOuNull(e.prix) === null)) return null; // null = prix libre : un prix illisible ne doit pas devenir « Prix libre »
+    || (e.prix != null && positifOuNull(e.prix) === null)
+    || (e.prix === undefined && !e.vrai)) return null; // null = prix libre, undefined = inconnu (vraies sorties seulement) : un prix illisible ne doit pas devenir « Prix libre »
+  const lien = u => typeof u === "string" && /^https?:\/\//i.test(u) ? u : undefined; // jamais de javascript: dans un lien
   return {
     ...e,
-    prix: positifOuNull(e.prix), ageMin: positifOuNull(e.ageMin) ?? 0, places: positifOuNull(e.places), duree: positifOuNull(e.duree),
+    prix: e.prix === undefined ? undefined : positifOuNull(e.prix), lien: lien(e.lien), billetterie: lien(e.billetterie), ageMin: positifOuNull(e.ageMin) ?? 0, places: positifOuNull(e.places), duree: positifOuNull(e.duree),
     tarifs: Array.isArray(e.tarifs) ? e.tarifs.filter(t => Array.isArray(t) && positifOuNull(t[1]) !== null) : [],
     deroule: Array.isArray(e.deroule) ? e.deroule : [],
   };

@@ -83,7 +83,7 @@ assert.equal(trouve("de la").length, 4); // que des petits mots : pas de filtre
 global.TYPES = { theatre: "Théâtre" };
 const { nettoyer } = require("./filtre.js");
 const bon = { id: 1, type: "theatre", code: "31", lat: 43.6, lon: 1.4, prix: 12, ageMin: 8, places: 100, duree: 60, tarifs: [["Plein", 12]], deroule: ["a"] };
-assert.deepEqual(nettoyer(bon), bon);
+assert.deepEqual(nettoyer(bon), { ...bon, lien: undefined, billetterie: undefined });
 const piege = "<img src=x onerror=alert(1)>";
 for (const mauvais of [{ type: piege }, { type: "constructor" }, { id: piege }, { id: "1" }, { code: piege }, { lat: "43" }, { lon: NaN }, { prix: piege }, { prix: -5 }]) {
   assert.equal(nettoyer({ ...bon, ...mauvais }), null, JSON.stringify(mauvais));
@@ -92,4 +92,29 @@ assert.equal(nettoyer({ ...bon, code: "2A" }).code, "2A");
 assert.equal(nettoyer({ ...bon, prix: null }).prix, null); // prix libre
 const n = nettoyer({ ...bon, ageMin: piege, places: -3, duree: "60", tarifs: [["Plein", piege], ["Réduit", 8], "x"], deroule: piege });
 assert.deepEqual([n.prix, n.ageMin, n.places, n.duree, n.tarifs, n.deroule], [12, 0, null, null, [["Réduit", 8]], []]);
+
+// Vraies sorties : prix inconnu accepté (pas pour les fausses), liens limités au web
+const { prix: _, ...sansPrix } = bon;
+assert.equal(nettoyer(sansPrix), null);
+const vraie = nettoyer({ ...sansPrix, vrai: true, lien: "https://mairie.fr/a", billetterie: "javascript:alert(1)" });
+assert.deepEqual([vraie.prix, vraie.lien, vraie.billetterie], [undefined, "https://mairie.fr/a", undefined]);
+assert.equal(nettoyer({ ...bon, vrai: true, prix: piege }), null);
+
+// Prix inconnu : écarté par un prix maximum, classé après les autres ; horaire inconnu : gardé à tout moment
+// (aujourd'hui sans horaire, alors qu'il est déjà midi : doit rester visible)
+const jourVrai = { ...agenda[0], id: 9, vrai: true, prix: undefined, sansHeure: true, debut: "2026-12-20T00:00" };
+const avecVraie = [...agenda, jourVrai];
+assert.ok(filtrer(avecVraie, base, maintenant).some(e => e.id === 9));
+assert.ok(!filtrer(avecVraie, { ...base, prixMax: 100 }, maintenant).some(e => e.id === 9));
+assert.equal(filtrer(avecVraie, { ...base, tri: "prix" }, maintenant).at(-1).id, 9);
+assert.ok(filtrer(avecVraie, { ...base, moments: ["soir"] }, maintenant).some(e => e.id === 9));
+
+// Le convertisseur (vérifie aussi ses propres petites fonctions au chargement)
+const { convertir } = require("./outils/convertir.js");
+const brute = { titre: "T", debut: "2026-12-22", fin: null, lieu: "", commune: "Muret", type: "spectacle", cible: "jeunesse", description: "", url: "https://x.fr", source: "Mairie", lat: 43.4, lon: 1.3, prix: "dès 7 €", reservation: "http://y.fr" };
+assert.deepEqual(
+  (({ type, debut, sansHeure, prix, prixDes, billetterie }) => ({ type, debut, sansHeure, prix, prixDes, billetterie }))(convertir(brute, 3)),
+  { type: "jeune", debut: "2026-12-22T00:00", sansHeure: true, prix: 7, prixDes: true, billetterie: "http://y.fr" });
+assert.equal(convertir({ ...brute, type: "vielocale" }, 0), null);
+assert.equal(convertir({ ...brute, lat: 0, lon: 0 }, 0), null);
 console.log("ok");

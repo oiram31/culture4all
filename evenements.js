@@ -1,4 +1,4 @@
-// Données FICTIVES, générées à partir d'aujourd'hui pour couvrir un an. Prix en euros : 0 = gratuit, null = participation libre.
+// Données FICTIVES, générées à partir d'aujourd'hui pour couvrir un an, sauf en Haute-Garonne (vraies sorties, occitanie.js). Prix en euros : 0 = gratuit, null = participation libre.
 const DEPARTEMENTS = FRANCE.flatMap(([, departements]) => departements);
 
 // Une sortie : [titre, accroche, présentation, avec, durée en minutes (null = visite libre), âge minimum, déroulé]
@@ -96,6 +96,7 @@ const EVENEMENTS = Array.from({ length: 12000 }, (_, i) => {
     lat: latVille + ecart * Math.sin(cle),
     lon: lonVille + ecart * Math.cos(cle),
   };
-}).map(nettoyer).filter(Boolean);
+}).filter(e => e.code !== "31") // en Haute-Garonne, les vraies sorties (occitanie.js) remplacent les fausses
+  .concat(VRAIS).map(nettoyer).filter(Boolean);
 // Pour retrouver un événement par son identifiant (data-id, data-favori, favoris), même si certains ont été refusés par nettoyer.
 const PAR_ID = new Map(EVENEMENTS.map(e => [e.id, e]));

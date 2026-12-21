@@ -41,6 +41,7 @@ button, select, input { font: inherit; color: inherit; cursor: pointer; }
 .theatre { --c: #b3263a; } .lecture { --c: #2461a6; } .concert { --c: #7a3b9c; }
 .expo { --c: #17735a; } .jeune { --c: #b04e00; } .danse { --c: #b8256f; }
 .cinema { --c: #4a4f5c; } .conference { --c: #756200; } .festival { --c: #0b7285; }
+.atelier { --c: #8a4b1f; } .autre { --c: #3f5a73; }
 
 /* En-tête : la phrase porte les filtres principaux */
 :root { --marge: clamp(1rem, 3vw, 2.5rem); --haut-barre: calc(44px + 1.2rem + 1px); } /* hauteur de la barre, mesurée ensuite par app.js */
@@ -144,6 +145,7 @@ ul.sorties { list-style: none; margin: 0; padding: 0; }
 #carte .vide { padding: 2rem; }
 .action { padding: .7rem 1.1rem; border: 0; border-radius: 6px; background: var(--bleu); color: #fff; font-weight: 600; }
 .action:hover:not(:disabled) { background: var(--nuit); }
+a.action { display: block; text-align: center; text-decoration: none; }
 .action:disabled { background: var(--voile); color: var(--gris); cursor: not-allowed; }
 
 /* Carte */

@@ -11,6 +11,9 @@ const heure = d => d.toLocaleTimeString("fr-FR", { hour: "numeric", minute: "2-d
 const enKm = km => km < 1 ? "< 1 km" : `${Math.round(km).toLocaleString("fr-FR")} km`;
 const enEuros = n => `${n.toLocaleString("fr-FR", { minimumFractionDigits: n % 1 ? 2 : 0 })} €`;
 const enPrix = prix => prix === null ? "Prix libre" : prix === 0 ? "Gratuit" : enEuros(prix);
+// Vraies sorties : prix parfois inconnu (rien d'affiché) ou « dès » quand il y a plusieurs tarifs ; horaire parfois inconnu.
+const prixDe = e => e.prix === undefined ? "" : `${e.prixDes ? "dès " : ""}${enPrix(e.prix)}`;
+const heureDe = e => e.sansHeure ? "horaire à préciser" : heure(e.quand);
 const enDuree = min => min < 60 ? `${min} min` : `${Math.floor(min / 60)} h${min % 60 ? ` ${min % 60}` : ""}`;
 const enCours = e => e.fin && new Date(e.debut) < e.quand;
 
@@ -100,6 +103,8 @@ const PICTOS = {
   cinema: "M4 6h16v12H4zM10 9l5 3-5 3z",
   conference: "M12 4a3 3 0 0 1 3 3v4a3 3 0 0 1-6 0V7a3 3 0 0 1 3-3zM6 11a6 6 0 0 0 12 0M12 17v4",
   festival: "M6 21V4l12 4-12 5",
+  atelier: "M4 20l4-1L19 8l-3-3L5 16zM14 7l3 3",
+  autre: "M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.4 6.7 19.4l1.2-6L3.4 9.3l6-.7z",
 };
 const epingle = type => L.divIcon({
   className: `epingle ${type}`, iconSize: [34, 42], iconAnchor: [17, 41], popupAnchor: [0, -36],
@@ -123,7 +128,7 @@ function preparerApercu(repere, e, n) {
     minuterieApercu = setTimeout(() => {
       apercu = L.tooltip({ direction: "top", offset: [0, n === 1 ? -40 : -16], className: "apercu", opacity: 1 })
         .setLatLng(repere.getLatLng())
-        .setContent(`${visuel(e)}<span><strong>${echapper(e.titre)}</strong>${enDate(e.quand, { month: "short" })}, ${enCours(e) ? "en cours" : heure(e.quand)}${n > 1 ? `<br>+ ${n - 1} autre${n > 2 ? "s" : ""}` : ""}</span>`)
+        .setContent(`${visuel(e)}<span><strong>${echapper(e.titre)}</strong>${enDate(e.quand, { month: "short" })}, ${enCours(e) ? "en cours" : heureDe(e)}${n > 1 ? `<br>+ ${n - 1} autre${n > 2 ? "s" : ""}` : ""}</span>`)
         .addTo(carte);
     }, DELAI_APERCU);
   });
@@ -149,7 +154,7 @@ function dessinerCarte() {
 
   for (const groupe of groupes.values()) {
     const [e] = groupe[0];
-    const nom = [`${e.lieu}, ${e.commune}`, e.commune, `Département ${e.code}`][niveau];
+    const nom = [e.lieu ? `${e.lieu}, ${e.commune}` : e.commune, e.commune, `Département ${e.code}`][niveau];
     const n = groupe.length;
     const taille = n > 99 ? 38 : 30;
     const repere = L.marker([e.lat, e.lon], {
@@ -193,9 +198,10 @@ function lireFiltres() {
 }
 
 // Image fournie par la source, sinon l'illustration du type. alt vide : le titre est juste à côté.
-// shortcut: pas encore d'illustration pour les festivals (bloc de couleur), ajouter images/festival.webp puis enlever ce cas
+// shortcut: pas encore d'illustration pour festival, atelier et autre (bloc de couleur) : ajouter images/<type>.webp puis le type ici
+const ILLUSTRES = new Set(["theatre", "lecture", "concert", "expo", "jeune", "danse", "cinema", "conference"]);
 function visuel(e) {
-  const image = e.image || (e.type !== "festival" && `images/${e.type}.webp`);
+  const image = e.image || (ILLUSTRES.has(e.type) && `images/${e.type}.webp`);
   return `<span class="visuel ${e.type}">${image ? `<img src="${echapper(image)}" alt="" loading="lazy">` : ""}</span>`;
 }
 
@@ -211,11 +217,11 @@ function ligne(e, avecDate) {
   return `<li><button type="button" class="sortie" data-id="${echapper(e.id)}">
     ${visuel(e)}
     <span class="corps">
-      <span class="type ${e.type}">${avecDate ? `${enDate(e.quand, { month: "short" })}, ` : ""}${e.termine ? "terminé" : enCours(e) ? "En cours" : heure(e.quand)} • <span class="maj">${TYPES[e.type]}</span></span>
+      <span class="type ${e.type}">${avecDate ? `${enDate(e.quand, { month: "short" })}, ` : ""}${e.termine ? "terminé" : enCours(e) ? "En cours" : heureDe(e)} • <span class="maj">${TYPES[e.type]}</span></span>
       <strong>${echapper(e.titre)}</strong>
-      <span class="ou">${echapper(e.lieu)}, ${echapper(e.commune)} (${echapper(e.code)}) • ${echapper(enKm(e.km))}</span>
+      <span class="ou">${e.lieu ? `${echapper(e.lieu)}, ` : ""}${echapper(e.commune)} (${echapper(e.code)}) • ${echapper(enKm(e.km))}</span>
     </span>
-    <span class="prix">${enPrix(e.prix)}</span>
+    <span class="prix">${prixDe(e)}</span>
   </button>${coeur(e)}</li>`;
 }
 
@@ -273,9 +279,9 @@ function ouvrirFiche(e) {
     <div class="bandeau ${e.type}">
       <p class="maj">${TYPES[e.type]}</p>
       <h2 id="fiche-titre">${echapper(e.titre)}</h2>
-      <p>${echapper(e.accroche)}</p>
+      ${e.accroche ? `<p>${echapper(e.accroche)}</p>` : ""}
     </div>
-    <div class="contenu">
+    <div class="contenu">${e.vrai ? ficheVraie(e, debut, fin, info) : `
       <dl>
         ${info("Quand", fin
           ? `Du ${jourLong(debut)} au ${jourLong(fin)}<br>Ouvert tous les jours de ${heure(debut)} à ${heure(fin)}`
@@ -307,10 +313,31 @@ function ouvrirFiche(e) {
 
       <h3>Organisateur</h3>
       <p>${echapper(e.organisateur)}<br><span class="note">Source : ${echapper(e.source)}</span></p>
-
-    </div>`;
+    `}</div>`;
   $("fiche").showModal();
   $("fiche").scrollTop = 0;
+}
+
+// Vraie sortie (Haute-Garonne) : on n'affiche que ce que la source donne, et on renvoie vers son site.
+function ficheVraie(e, debut, fin, info) {
+  const lienExterne = (url, classe, texte) => `<a class="action ${classe}" href="${echapper(url)}" target="_blank" rel="noopener noreferrer">${texte}</a>`;
+  return `
+      <dl>
+        ${info("Quand", fin
+          ? `Du ${jourLong(debut)} au ${jourLong(fin)}<br>Jours et horaires précis sur le site de l'organisateur`
+          : `<span class="date">${jourLong(debut)}</span>${e.sansHeure ? "<br>Horaire à préciser" : ` à ${heure(debut)}`}`)}
+        ${e.duree ? info("Durée", enDuree(e.duree)) : ""}
+        ${info("Où", `${e.lieu ? `${echapper(e.lieu)}<br>` : ""}${e.adresse ? `${echapper(e.adresse)}, ` : ""}${echapper(e.commune)} (${echapper(e.code)})<br>À ${echapper(enKm(e.km))} du point de départ`)}
+        ${info("Prix", e.prixTexte ? echapper(e.prixTexte) : e.prix === 0 ? "Gratuit" : "Non précisé")}
+        ${info("Public", e.ageMin ? `À partir de ${e.ageMin} ans` : "Tout public")}
+      </dl>
+      ${e.billetterie ? lienExterne(e.billetterie, "", "Réserver") : ""}
+      ${coeur(e, true)}
+      ${e.lien ? lienExterne(e.lien, "claire", "Voir sur le site de l'organisateur") : ""}
+      ${e.presentation ? `<h3>Présentation</h3><p>${echapper(e.presentation)}</p>` : ""}
+      ${e.fauteuil ? `<h3>Venir sur place</h3><p>Accessible en fauteuil roulant.</p>` : ""}
+      <h3>Organisateur</h3>
+      <p>${echapper(e.organisateur)}<br><span class="note">Informations relevées sur son site le ${enDate(new Date(COLLECTE_DATE), { month: "long", year: "numeric" })}. Vérifiez-les avant de vous déplacer.</span></p>`;
 }
 
 // --- Interactions ---
