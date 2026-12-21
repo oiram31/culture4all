@@ -236,4 +236,5 @@ $("depot").addEventListener("submit", ev => {
 
 // --- Démarrage ---
 appliquerPreferences();
-montrerVue(etat.reglages.vue === "carte");
+montrerVue(etat.reglages.vue === "carte", location.hash ? "rien" : "remplacer");
+if (location.hash) appliquerAdresse(); // lien direct vers une sortie, la carte, le compte…

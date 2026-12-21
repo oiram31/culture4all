@@ -376,6 +376,7 @@ function ouvrirFiche(e) {
       <h3>Organisateur</h3>
       <p>${echapper(e.organisateur)}<br><span class="note">Source : ${echapper(e.source)}</span></p>
     `}</div>`;
+  $("fiche").dataset.sortie = e.id; // pour son adresse #sortie-…
   $("fiche").showModal();
   $("fiche").scrollTop = 0;
 }
@@ -594,7 +595,9 @@ $("geoloc").addEventListener("click", () => {
     () => echec("Position introuvable"), { timeout: 10000 });
 });
 
-function montrerVue(surCarte) {
+let carteEmpilee = false; // #carte ajoutée à l'historique par nous : « Voir la liste » peut alors simplement revenir en arrière
+function montrerVue(surCarte, adresse = "pousser") { // adresse : "pousser" (nouvelle page), "remplacer" (au démarrage) ou "rien" (bouton retour)
+  ecrireAdresseVue(surCarte, adresse);
   document.body.classList.toggle("vue-carte", surCarte);
   $("nav-evenements").setAttribute("aria-current", !surCarte); // soulignement du menu
   $("nav-carte").setAttribute("aria-current", surCarte);
@@ -604,6 +607,16 @@ function montrerVue(surCarte) {
   if (carte) carte.invalidateSize();
 }
 $("bascule").addEventListener("click", () => montrerVue(!document.body.classList.contains("vue-carte")));
+function ecrireAdresseVue(surCarte, adresse) {
+  if (adresse === "rien") return;
+  if (surCarte && location.hash !== "#carte") {
+    if (adresse === "pousser") { history.pushState(null, "", "#carte"); carteEmpilee = true; }
+    else history.replaceState(null, "", "#carte");
+  } else if (!surCarte && location.hash === "#carte") {
+    if (adresse === "pousser" && carteEmpilee) { carteEmpilee = false; history.back(); }
+    else history.replaceState(null, "", sansAdresse());
+  }
+}
 
 // Fond figé quand une fenêtre ou le menu du téléphone est ouvert. Sur iPhone, Safari laisse bouger la page malgré overflow: hidden :
 // on épingle donc la page à sa position (position: fixed), puis on la remet exactement au même endroit à la fermeture.
@@ -619,7 +632,58 @@ function figerFond() {
     figeeA = null;
   }
 }
-const surveiller = new MutationObserver(figerFond);
+// --- Une adresse par « page » : #sortie-123, #carte, #compte, #favoris, #deposer, #depart (toujours dans le même onglet) ---
+// Ouvrir une fenêtre ajoute son adresse à l'historique ; le bouton retour la referme ; un lien avec l'adresse la rouvre.
+const pile = []; // fenêtres ouvertes, de la plus ancienne à la plus récente : { fenetre, adresse, empilee }
+const sansAdresse = () => location.pathname + location.search;
+const adresseDu = () => document.body.classList.contains("vue-carte") ? "#carte" : sansAdresse(); // adresse de la page derrière les fenêtres
+const adresseDe = fenetre => fenetre.id === "fiche" ? `#sortie-${fenetre.dataset.sortie}`
+  : fenetre.id === "fenetre-compte" ? ($("panneau-favoris").hidden ? "#compte" : "#favoris")
+  : fenetre.id === "fenetre-depot" ? "#deposer" : "#depart";
+
+function prendreAdresse(fenetre, remplacer) {
+  if (pile.some(p => p.fenetre === fenetre)) return;
+  const adresse = adresseDe(fenetre);
+  const dejaLa = location.hash === adresse; // ouverte par le bouton retour/avant ou par un lien
+  pile.push({ fenetre, adresse, empilee: !dejaLa && !remplacer });
+  if (dejaLa) return;
+  remplacer ? history.replaceState(null, "", adresse) : history.pushState(null, "", adresse);
+}
+function quitterAdresse(fenetre, remplacee) {
+  const i = pile.findIndex(p => p.fenetre === fenetre);
+  if (i < 0) return; // fermée par le bouton retour : l'adresse a déjà changé
+  const [{ adresse, empilee }] = pile.splice(i, 1);
+  if (remplacee || location.hash !== adresse) return; // une autre fenêtre prend sa place dans l'historique
+  if (empilee) history.back(); // fermée à la main (croix, Échap, fond) : on retire son adresse de l'historique
+  else history.replaceState(null, "", pile.at(-1)?.adresse ?? adresseDu()); // arrivée par un lien : surtout pas quitter le site
+}
+
+// Bouton retour ou avant, ou lien direct : on met la page dans l'état que dit l'adresse.
+function appliquerAdresse() {
+  const h = location.hash;
+  while (pile.length && pile.at(-1).adresse !== h) pile.pop().fenetre.close();
+  if (pile.length) return;
+  if (h !== "#carte") carteEmpilee = false;
+  const sortie = PAR_ID.get(Number(h.match(/^#sortie-(\d+)$/)?.[1]));
+  if (sortie) ouvrirFiche({ ...sortie, km: distanceKm(depart.centre, [sortie.lat, sortie.lon]) });
+  else if (h === "#compte" || h === "#favoris") ouvrirCompte(h === "#favoris" ? "favoris" : "profil");
+  else if (h === "#deposer") $("nav-deposer").click();
+  else if (h === "#depart") choisirDepart(pourRecherche);
+  else {
+    if (h && h !== "#carte") history.replaceState(null, "", sansAdresse()); // adresse inconnue (sortie disparue…) : page d'accueil
+    const surCarte = h === "#carte";
+    if (surCarte !== document.body.classList.contains("vue-carte")) montrerVue(surCarte, "rien"); // sinon rien : on garde sa place dans la liste
+  }
+}
+addEventListener("popstate", appliquerAdresse);
+
+const surveiller = new MutationObserver(changements => {
+  figerFond();
+  const fermees = [], ouvertes = [];
+  for (const { target } of changements) if (target.tagName === "DIALOG") (target.open ? ouvertes : fermees).push(target);
+  for (const f of fermees) quitterAdresse(f, ouvertes.length > 0);
+  for (const f of ouvertes) prendreAdresse(f, fermees.length > 0);
+});
 for (const fenetre of document.querySelectorAll("dialog")) surveiller.observe(fenetre, { attributes: true, attributeFilter: ["open"] });
 surveiller.observe($("nav"), { attributes: true, attributeFilter: ["class"] });
 
