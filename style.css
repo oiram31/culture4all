@@ -45,7 +45,11 @@ button, select, input { font: inherit; color: inherit; cursor: pointer; }
 
 /* En-tête : la phrase porte les filtres principaux */
 :root { --marge: clamp(1rem, 3vw, 2.5rem); --haut-barre: calc(44px + 1.2rem + 1px); } /* hauteur de la barre, mesurée ensuite par app.js */
-html { scroll-padding-top: calc(var(--haut-barre) + 1rem); scrollbar-gutter: stable; } /* au clavier, l’élément choisi ne passe pas sous la barre ; place de la barre de défilement gardée, pour que la page ne saute pas quand une fenêtre fige le fond */
+/* Le site défile dans <body>, pas la page elle-même : Safari sur iPhone ne cache alors jamais sa barre du bas,
+   et une fenêtre ouverte fige le fond avec un simple overflow: hidden.
+   scroll-padding : au clavier, l'élément choisi ne passe pas sous la barre ; scrollbar-gutter : la page ne saute pas quand le fond se fige. */
+html { height: 100%; overflow: hidden; }
+body { height: 100%; overflow-y: auto; scroll-padding-top: calc(var(--haut-barre) + 1rem); scrollbar-gutter: stable; }
 header { background: var(--bleu); color: #fff; padding: 1.75rem var(--marge) 1rem; }
 .barre { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 2; padding: .6rem var(--marge); border-bottom: 1px solid #ffffff26; background: var(--bleu); color: #fff; }
 .marque { margin: 0; font-size: 1.4rem; font-weight: 800; }
@@ -180,7 +184,7 @@ dialog { width: min(42rem, calc(100vw - 2rem)); max-height: 90vh; max-height: 90
 dialog::backdrop { background: #14263bb3; }
 /* Fenêtre ouverte : le fond ne bouge plus, et faire défiler la fenêtre jusqu'au bout n'entraîne pas la page */
 /* fenêtre ou menu du téléphone ouvert. Aussi sur html : Safari sur iPhone ignore le blocage s'il n'est que sur body */
-html:has(dialog[open], #nav.ouvert), body:has(dialog[open], #nav.ouvert) { overflow: hidden; overscroll-behavior: none; }
+body:has(dialog[open], #nav.ouvert) { overflow: hidden; }
 dialog { overscroll-behavior: contain; }
 #fiche .visuel { aspect-ratio: 2.1; border-radius: 0; background: color-mix(in srgb, var(--c) 35%, #fff); }
 #fiche .visuel:not(:has(img)) { display: none; } /* aucune image (ou lien mort sans illustration) : pas de grand bloc vide, le titre monte */

@@ -5,7 +5,7 @@ function ouvrirMenu(oui) {
 }
 $("menu").addEventListener("click", () => {
   const ouvrir = !$("nav").classList.contains("ouvert");
-  if (ouvrir) scrollTo(0, 0); // on repart du haut de la page, comme avec la flèche (d'un coup : le menu ouvert fige le fond)
+  if (ouvrir) page.scrollTo(0, 0); // on repart du haut de la page, comme avec la flèche (d'un coup : le menu ouvert fige le fond)
   ouvrirMenu(ouvrir);
 });
 $("nav").addEventListener("click", () => ouvrirMenu(false));

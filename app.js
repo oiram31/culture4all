@@ -2,6 +2,7 @@ const JOURS = ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"];
 const PAR_PAGE = 40;
 
 const $ = id => document.getElementById(id);
+const page = document.body; // c'est lui qui défile, pas la fenêtre du navigateur (voir style.css)
 const echapper = texte => String(texte).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 // L'année n'est écrite que si ce n'est pas l'année en cours.
 const enDate = (d, options) => d.toLocaleDateString("fr-FR",
@@ -602,7 +603,7 @@ function montrerVue(surCarte, adresse = "pousser") { // adresse : "pousser" (nou
   $("nav-evenements").setAttribute("aria-current", !surCarte); // soulignement du menu
   $("nav-carte").setAttribute("aria-current", surCarte);
   $("bascule-texte").textContent = surCarte ? "Voir la liste" : "Voir la carte";
-  scrollTo(0, 0);
+  page.scrollTo(0, 0);
   if (surCarte) $("avance").open = false;
   if (carte) carte.invalidateSize();
 }
@@ -618,20 +619,6 @@ function ecrireAdresseVue(surCarte, adresse) {
   }
 }
 
-// Fond figé quand une fenêtre ou le menu du téléphone est ouvert. Sur iPhone, Safari laisse bouger la page malgré overflow: hidden :
-// on épingle donc la page à sa position (position: fixed), puis on la remet exactement au même endroit à la fermeture.
-let figeeA = null;
-function figerFond() {
-  const ouvert = !!document.querySelector("dialog[open]") || $("nav").classList.contains("ouvert");
-  if (ouvert && figeeA === null) {
-    figeeA = scrollY;
-    Object.assign(document.body.style, { position: "fixed", top: `-${figeeA}px`, left: "0", right: "0" });
-  } else if (!ouvert && figeeA !== null) {
-    Object.assign(document.body.style, { position: "", top: "", left: "", right: "" });
-    scrollTo(0, figeeA);
-    figeeA = null;
-  }
-}
 // --- Une adresse par « page » : #sortie-123, #carte, #compte, #favoris, #deposer, #depart (toujours dans le même onglet) ---
 // Ouvrir une fenêtre ajoute son adresse à l'historique ; le bouton retour la referme ; un lien avec l'adresse la rouvre.
 const pile = []; // fenêtres ouvertes, de la plus ancienne à la plus récente : { fenetre, adresse, empilee }
@@ -678,7 +665,6 @@ function appliquerAdresse() {
 addEventListener("popstate", appliquerAdresse);
 
 const surveiller = new MutationObserver(changements => {
-  figerFond();
   const fermees = [], ouvertes = [];
   for (const { target } of changements) if (target.tagName === "DIALOG") (target.open ? ouvertes : fermees).push(target);
   for (const f of fermees) quitterAdresse(f, ouvertes.length > 0);
@@ -690,9 +676,9 @@ surveiller.observe($("nav"), { attributes: true, attributeFilter: ["class"] });
 // Flèche « revenir en haut » : visible dès que le bandeau de recherche est sorti de l'écran.
 new IntersectionObserver(([bandeau]) => { $("haut").hidden = bandeau.isIntersecting; }).observe(document.querySelector("header"));
 $("haut").addEventListener("click", ev => {
-  scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  page.scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   setTimeout(() => {
-    if (scrollY > 0) scrollTo(0, 0); // certains navigateurs n'animent pas le défilement : on saute
+    if (page.scrollTop > 0) page.scrollTo(0, 0); // certains navigateurs n'animent pas le défilement : on saute
     if (!ev.detail) $("quand").focus({ preventScroll: true }); // au clavier seulement (detail = 0) : on repart du premier filtre, la flèche ayant disparu
   }, 900);
 });
