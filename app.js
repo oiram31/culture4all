@@ -268,7 +268,7 @@ function afficherListe(tri) {
     return;
   }
   const approchants = lignes.filter(e => e.approchant);
-  $("resultats").innerHTML = (lignes[0].score !== undefined // recherche en cours : classées par pertinence, donc sans titres de jours
+  $("resultats").innerHTML = (lignes[0].score !== undefined || filtres.villeCle // recherche en cours : classées par pertinence (et ville d'abord), donc sans titres de jours
     ? (approchants.length < lignes.length ? `<ul class="sorties">${lignes.filter(e => !e.approchant).map(e => ligne(e, true)).join("")}</ul>` : "")
       + (approchants.length ? `<h2>Résultats approchants</h2><ul class="sorties">${approchants.map(e => ligne(e, true)).join("")}</ul>` : "")
     : tri === "date"
@@ -292,21 +292,39 @@ for (const [commune, liste] of grouper(EVENEMENTS.filter(e => e.vrai), e => e.co
   if (!VILLES.has(cleVille(commune))) ajouterVille(commune, [liste.reduce((s, e) => s + e.lat, 0) / liste.length, liste.reduce((s, e) => s + e.lon, 0) / liste.length], 0, liste[0].code);
 }
 
-// La ville la plus longue écrite en mots entiers dans la recherche, et le reste de la recherche ; sinon null.
+// Premiers mots de noms composés trop courants pour désigner une ville à eux seuls (« grand concert » n'est pas Grand-Couronne).
+const DEBUTS_VAGUES = new Set(["grand", "grande", "petit", "petite", "saint", "sainte", "notre", "chateau", "mont", "pont", "port", "bourg", "vieux", "neuf", "haute", "basse", "plan"]);
+// La ville écrite dans la recherche, et le reste de la recherche ; sinon null.
+// Un nom de plusieurs mots écrit en entier (« villeneuve tolosane », ou collé : « villeneuvetolosane ») gagne, le plus long d'abord.
+// Sinon, un seul mot : une ville de ce nom, ou un nom composé qui commence par lui (« castanet » → Castanet-Tolosan) ;
+// s'il y en a plusieurs (« villeneuve »), la plus proche du point de départ.
 function trouverVille(recherche) {
   const texte = ` ${cleVille(recherche)} `;
-  let meilleure = null;
+  let longue = null, proche = null, mot = "";
+  const plusProche = cle => !proche || distanceKm(depart.centre, VILLES.get(cle).centre) < distanceKm(depart.centre, VILLES.get(proche).centre);
   for (const cle of VILLES.keys()) {
-    if (cle.length >= 3 && !MOTS_COMMUNS.has(cle) && texte.includes(` ${cle} `) && cle.length > (meilleure?.length ?? 0)) meilleure = cle;
+    if (cle.length < 3 || MOTS_COMMUNS.has(cle)) continue;
+    const composee = cle.includes(" ");
+    if (composee && (texte.includes(` ${cle} `) || texte.includes(` ${cle.replace(/ /g, "")} `))) { // écrit en entier, séparé ou collé
+      if (cle.length > (longue?.length ?? 0)) longue = cle;
+      continue;
+    }
+    if (!composee && texte.includes(` ${cle} `) && plusProche(cle)) { proche = cle; mot = cle; continue; }
+    const premier = cle.split(" ")[0];
+    if (composee && premier.length >= 5 && !DEBUTS_VAGUES.has(premier) && !MOTS_COMMUNS.has(premier) && texte.includes(` ${premier} `) && plusProche(cle)) { proche = cle; mot = premier; }
   }
-  return meilleure && { ...VILLES.get(meilleure), reste: texte.replace(` ${meilleure} `, " ").trim() };
+  if (longue) {
+    const ecrit = texte.includes(` ${longue} `) ? longue : longue.replace(/ /g, "");
+    return { ...VILLES.get(longue), cle: longue, reste: texte.replace(` ${ecrit} `, " ").trim() };
+  }
+  return proche && { ...VILLES.get(proche), cle: proche, reste: texte.replace(` ${mot} `, " ").trim() };
 }
 
 function afficher() {
   const lus = lireFiltres();
   // Une ville dans la recherche (« concert blagnac ») : on cherche autour d'elle, à 20 km au moins, sans changer le point de départ choisi.
   const ville = lus.mots.trim() ? trouverVille(lus.mots) : null;
-  const f = filtres = ville ? { ...lus, mots: ville.reste, centre: ville.centre, rayon: lus.rayon === null ? null : Math.max(lus.rayon, 20) } : lus; // la carte suit cette zone
+  const f = filtres = ville ? { ...lus, mots: ville.reste, villeCle: ville.cle, centre: ville.centre, rayon: lus.rayon === null ? null : Math.max(lus.rayon, 20) } : lus; // la carte suit cette zone
   $("dates").hidden = f.quand !== "dates";
   $("autre-distance").hidden = $("distance").value !== "autre";
   $("autre-prix").hidden = $("prix").value !== "autre";
@@ -618,6 +636,33 @@ function ecrireAdresseVue(surCarte, adresse) {
     else history.replaceState(null, "", sansAdresse());
   }
 }
+
+// Téléphone : un grand balayage vers la droite sur une fiche la ferme, comme la croix. La fiche suit le doigt ;
+// un petit geste (moins de 40 % de l'écran) ou un geste surtout vertical (défilement) la laisse en place.
+let balayage = null;
+$("fiche").addEventListener("touchstart", ev => {
+  const doigt = ev.touches[0];
+  balayage = ev.touches.length === 1 ? { x: doigt.clientX, y: doigt.clientY, dx: 0 } : null;
+}, { passive: true });
+$("fiche").addEventListener("touchmove", ev => {
+  if (!balayage) return;
+  const doigt = ev.touches[0];
+  const dx = doigt.clientX - balayage.x, dy = Math.abs(doigt.clientY - balayage.y);
+  if (!balayage.dx && dy > Math.abs(dx)) { balayage = null; return; } // geste vertical : c'est un défilement
+  balayage.dx = Math.max(0, dx);
+  $("fiche").style.transform = `translateX(${balayage.dx}px)`;
+}, { passive: true });
+$("fiche").addEventListener("touchend", () => {
+  if (!balayage) return;
+  const fermer = balayage.dx > innerWidth * 0.4;
+  balayage = null;
+  $("fiche").style.transition = "transform .2s";
+  $("fiche").style.transform = fermer ? "translateX(100%)" : "";
+  setTimeout(() => {
+    $("fiche").style.transition = "";
+    if (fermer) { $("fiche").close(); $("fiche").style.transform = ""; }
+  }, 200);
+});
 
 // --- Une adresse par « page » : #sortie-123, #carte, #compte, #favoris, #deposer, #depart (toujours dans le même onglet) ---
 // Ouvrir une fenêtre ajoute son adresse à l'historique ; le bouton retour la referme ; un lien avec l'adresse la rouvre.

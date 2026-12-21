@@ -133,14 +133,19 @@ const bonType = (e, f) => !f.types.length && !f.genres?.length || f.types.includ
 // Chaque résultat reçoit `km` et `quand` (premier moment où y aller).
 // Pertinence d'une sortie pour la recherche : chaque mot trouvé vaut 3 dans le titre, 2 dans le lieu ou les artistes, 1 ailleurs.
 // La phrase entière dans le titre ajoute 5. `trouves` = nombre de mots trouvés.
-const titres = new WeakMap(), lieux = new WeakMap();
+const titres = new WeakMap(), lieux = new WeakMap(), colles = new WeakMap(), salles = new WeakMap();
 const enCache = (cache, e, texte) => { if (!cache.has(e)) cache.set(e, simplifier(texte())); return cache.get(e); };
+const coller = texte => texte.replace(/[^a-z0-9]/g, ""); // « saint-lys » → « saintlys », « jeux vidéo » → « jeuxvideo »
+// Nom de la salle (sans la commune), en minuscules sans accents
+const salleDe = e => enCache(salles, e, () => e.lieu ?? "");
 function pertinence(e, formes, phrase) {
   const titre = enCache(titres, e, () => e.titre);
   const lieu = enCache(lieux, e, () => [e.lieu, e.commune, e.avec, e.organisateur].join(" "));
+  const colle = enCache(colles, e, () => coller(simplifier(`${e.titre} ${e.lieu} ${e.commune}`)));
   let score = phrase && titre.includes(phrase) ? 5 : 0, trouves = 0;
   for (const variantes of formes) {
-    const dans = texte => variantes.some(v => texte.includes(v));
+    // Mot collé ou séparé, peu importe : « saintlys » trouve Saint-Lys
+    const dans = texte => variantes.some(v => texte.includes(v)) || (texte === titre || texte === lieu) && variantes.some(v => v.length >= 5 && colle.includes(v));
     const points = dans(titre) ? 3 : dans(lieu) ? 2 : dans(texteDe(e)) ? 1 : 0;
     score += points;
     trouves += points > 0;
@@ -155,9 +160,12 @@ function filtrer(evenements, f, maintenant = new Date()) {
   const formes = f.mots.trim() ? formesCherchees(f.mots, evenements) : [];
   const phrase = formes.length > 1 ? simplifier(f.mots.trim()) : "";
   const minimum = formes.length > 1 ? Math.ceil(formes.length / 2) : formes.length;
+  // Recherche d'une salle (« odyssud », « théâtre garonne ») : si tous les mots sont dans le nom de 1 à 3 salles, on ne garde que leurs sorties.
+  const sallesVisees = formes.length ? sallesDe(evenements, formes) : null;
   const notes = new Map();
   const note = e => {
     if (!formes.length) return true;
+    if (sallesVisees && !sallesVisees.has(`${salleDe(e)}|${e.commune}`)) return false;
     const n = pertinence(e, formes, phrase);
     if (n.trouves < minimum) return false;
     notes.set(e, n);
@@ -177,9 +185,31 @@ function filtrer(evenements, f, maintenant = new Date()) {
       return { ...e, km: distanceKm(f.centre, [e.lat, e.lon]), ...(n && { score: n.score, approchant: n.trouves < formes.length }) };
     })
     .filter(e => (f.rayon === null || e.km <= f.rayon) && (e.quand = premiereDate(e, de, a, f.jours)))
+    // Ville tapée dans la recherche (f.villeCle) : à mots trouvés égaux, ses sorties passent devant celles des villes autour.
     .sort((x, y) => (x.approchant ?? false) - (y.approchant ?? false)
+      || (f.villeCle ? dansVille(y, f.villeCle) - dansVille(x, f.villeCle) : 0)
       || (f.tri === "date" && formes.length ? (y.score - x.score) : tris[f.tri](x, y))
       || x.quand - y.quand);
+}
+const dansVille = (e, cle) => simplifier(e.commune).replace(/[^a-z0-9]+/g, " ").trim() === cle;
+
+// Salles (nom + commune) dont le nom contient tous les mots cherchés ; null si c'est vague : aucune salle, plus de 3,
+// ou des mots qui désignent plus souvent des titres que la salle (« concert » ne doit pas se limiter à une « Salle Concert »).
+const MAX_SALLES = 3;
+function sallesDe(evenements, formes) {
+  const trouvees = new Set();
+  let dansSalle = 0, dansTitre = 0;
+  const contient = texte => formes.every(variantes => variantes.some(v => texte.includes(v)));
+  for (const e of evenements) {
+    const salle = salleDe(e);
+    if (salle && contient(salle)) {
+      dansSalle++;
+      trouvees.add(`${salle}|${e.commune}`);
+      if (trouvees.size > MAX_SALLES) return null;
+    }
+    if (contient(enCache(titres, e, () => e.titre))) dansTitre++;
+  }
+  return trouvees.size && dansSalle > dansTitre ? trouvees : null;
 }
 
 // Contrôle d'un événement à son arrivée (porte d'entrée des données) : null s'il est inutilisable.

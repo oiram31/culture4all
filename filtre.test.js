@@ -119,6 +119,21 @@ assert.ok(filtrer(avecVraie, { ...base, prixMax: 0 }, maintenant).some(e => e.id
 assert.equal(filtrer(avecVraie, { ...base, tri: "prix" }, maintenant).at(-1).id, 9);
 assert.ok(filtrer(avecVraie, { ...base, moments: ["soir"] }, maintenant).some(e => e.id === 9));
 
+// Salle : on ne garde que ses sorties ; ville tapée : ses sorties d'abord ; mots collés
+const salles = [
+  sortie("Cirque au plateau", "theatre", { lieu: "Odyssud", commune: "Blagnac" }),
+  sortie("Soirée après-spectacle", "concert", { lieu: "Bar du coin", commune: "Toulouse", presentation: "Après le spectacle d'Odyssud" }),
+  sortie("Concert à Muret", "concert", { lieu: "Halle", commune: "Muret" }),
+  sortie("Concert à Seysses", "concert", { lieu: "Salle", commune: "Seysses", presentation: "près de Muret" }),
+  sortie("Bal à Muret", "danse", { lieu: "Halle", commune: "Muret" }),
+  sortie("Fête", "festival", { lieu: "Place", commune: "Saint-Lys" }),
+];
+const cherche = f => filtrer(salles, { ...base, ...f }, maintenant).map(e => e.titre);
+assert.deepEqual(cherche({ mots: "odyssud" }), ["Cirque au plateau"]); // la salle seulement, pas la sortie qui en parle
+assert.deepEqual(cherche({ mots: "concert", villeCle: "muret" }), ["Concert à Muret", "Concert à Seysses", "Soirée après-spectacle"]); // dans la ville d'abord, puis par pertinence
+assert.deepEqual(cherche({ mots: "concert bal", villeCle: "muret" }).slice(0, 3), ["Concert à Muret", "Bal à Muret", "Concert à Seysses"]); // à mots égaux, la ville devant
+assert.deepEqual(cherche({ mots: "saintlys" }), ["Fête"]); // mots collés
+
 // Sous-genres de « Autre » : Autre coché = tous ; sinon seuls les sous-genres cochés ; se cumulent avec les autres types
 const quiz = { ...agenda[0], titre: "Quiz", type: "autre", genre: "quiz" }, jeu = { ...agenda[0], titre: "Jeu", type: "autre", genre: "jeux" };
 const avecAutres = [...agenda, quiz, jeu];
