@@ -202,8 +202,20 @@ function lireFiltres() {
 const ILLUSTRES = new Set(["theatre", "lecture", "concert", "expo", "jeune", "danse", "cinema", "conference"]);
 function visuel(e) {
   const image = e.image || (ILLUSTRES.has(e.type) && `images/${e.type}.webp`);
-  return `<span class="visuel ${e.type}">${image ? `<img src="${echapper(image)}" alt="" loading="lazy">` : ""}</span>`;
+  // Image d'un autre site : sans « referrer », ce site ne sait pas quelle page l'affiche (et certains refusent sinon).
+  const externe = e.image ? ' referrerpolicy="no-referrer"' : "";
+  return `<span class="visuel ${e.type}">${image ? `<img src="${echapper(image)}" alt="" loading="lazy"${externe}>` : ""}</span>`;
 }
+
+// Image introuvable ou refusée par son site : on remet l'illustration du type, sinon le bloc de couleur.
+// (Écouteur général : la sécurité du site interdit les onerror écrits dans le HTML.)
+document.addEventListener("error", ev => {
+  const img = ev.target;
+  if (!(img instanceof HTMLImageElement) || !img.parentElement?.classList.contains("visuel")) return;
+  const type = [...img.parentElement.classList].find(c => ILLUSTRES.has(c));
+  if (type && !img.src.endsWith(`images/${type}.webp`)) img.src = `images/${type}.webp`;
+  else img.remove();
+}, true);
 
 function coeur(e, avecTexte) {
   const oui = etat.connecte && etat.favoris.includes(e.id);

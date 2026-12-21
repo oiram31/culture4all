@@ -83,7 +83,7 @@ assert.equal(trouve("de la").length, 4); // que des petits mots : pas de filtre
 global.TYPES = { theatre: "Théâtre" };
 const { nettoyer } = require("./filtre.js");
 const bon = { id: 1, type: "theatre", code: "31", lat: 43.6, lon: 1.4, prix: 12, ageMin: 8, places: 100, duree: 60, tarifs: [["Plein", 12]], deroule: ["a"] };
-assert.deepEqual(nettoyer(bon), { ...bon, lien: undefined, billetterie: undefined });
+assert.deepEqual(nettoyer(bon), { ...bon, lien: undefined, billetterie: undefined, image: null });
 const piege = "<img src=x onerror=alert(1)>";
 for (const mauvais of [{ type: piege }, { type: "constructor" }, { id: piege }, { id: "1" }, { code: piege }, { lat: "43" }, { lon: NaN }, { prix: piege }, { prix: -5 }]) {
   assert.equal(nettoyer({ ...bon, ...mauvais }), null, JSON.stringify(mauvais));
@@ -99,6 +99,7 @@ assert.equal(nettoyer(sansPrix), null);
 const vraie = nettoyer({ ...sansPrix, vrai: true, lien: "https://mairie.fr/a", billetterie: "javascript:alert(1)" });
 assert.deepEqual([vraie.prix, vraie.lien, vraie.billetterie], [undefined, "https://mairie.fr/a", undefined]);
 assert.equal(nettoyer({ ...bon, vrai: true, prix: piege }), null);
+assert.deepEqual(["https://img.fr/a.jpg", "http://img.fr/a.jpg", "javascript:x", 5].map(image => nettoyer({ ...bon, image }).image), ["https://img.fr/a.jpg", null, null, null]);
 
 // Prix inconnu : écarté par un prix maximum, classé après les autres ; horaire inconnu : gardé à tout moment
 // (aujourd'hui sans horaire, alors qu'il est déjà midi : doit rester visible)

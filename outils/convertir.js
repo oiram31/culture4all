@@ -46,6 +46,7 @@ function convertir(e, i) {
   if (e.accessible) sortie.fauteuil = true;
   if (lien(e.url)) sortie.lien = e.url;
   if (lien(e.reservation)) sortie.billetterie = e.reservation;
+  if (/^https:\/\//i.test(e.image)) sortie.image = e.image; // les images en http seraient bloquées sur un site en https
   return sortie;
 }
 

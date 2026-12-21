@@ -150,7 +150,8 @@ function nettoyer(e) {
   const lien = u => typeof u === "string" && /^https?:\/\//i.test(u) ? u : undefined; // jamais de javascript: dans un lien
   return {
     ...e,
-    prix: e.prix === undefined ? undefined : positifOuNull(e.prix), lien: lien(e.lien), billetterie: lien(e.billetterie), ageMin: positifOuNull(e.ageMin) ?? 0, places: positifOuNull(e.places), duree: positifOuNull(e.duree),
+    prix: e.prix === undefined ? undefined : positifOuNull(e.prix), lien: lien(e.lien), billetterie: lien(e.billetterie),
+    image: typeof e.image === "string" && /^https:\/\//i.test(e.image) ? e.image : null, ageMin: positifOuNull(e.ageMin) ?? 0, places: positifOuNull(e.places), duree: positifOuNull(e.duree),
     tarifs: Array.isArray(e.tarifs) ? e.tarifs.filter(t => Array.isArray(t) && positifOuNull(t[1]) !== null) : [],
     deroule: Array.isArray(e.deroule) ? e.deroule : [],
   };
