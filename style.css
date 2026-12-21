@@ -175,7 +175,7 @@ a.action { display: block; text-align: center; text-decoration: none; }
 .leaflet-bar a, .leaflet-bar a.leaflet-disabled { background: var(--fond); color: var(--encre); border-color: var(--trait); }
 
 /* Fiche */
-dialog { width: min(42rem, calc(100vw - 2rem)); max-height: 90vh; padding: 0; border: 0; border-radius: 10px; color: var(--encre); background: var(--fond); }
+dialog { width: min(42rem, calc(100vw - 2rem)); max-height: 90vh; max-height: 90dvh; padding: 0; border: 0; border-radius: 10px; color: var(--encre); background: var(--fond); }
 dialog::backdrop { background: #14263bb3; }
 /* Fenêtre ouverte : le fond ne bouge plus, et faire défiler la fenêtre jusqu'au bout n'entraîne pas la page */
 body:has(dialog[open], #nav.ouvert) { overflow: hidden; } /* fenêtre ou menu du téléphone ouvert */
@@ -218,14 +218,14 @@ dialog > form { position: sticky; top: 0; z-index: 1; height: 0; }
 .villes button { min-height: 44px; padding: 0 .9rem; border: 1px solid #8fa9c4; border-radius: 99px; background: none; }
 .villes button:hover { background: var(--voile); }
 #point-message { min-height: 1.45em; color: var(--rouge); font-weight: 600; }
-#carte-point { height: 50vh; border-radius: 6px; background: var(--voile); cursor: crosshair; }
+#carte-point { height: 50vh; height: 50dvh; border-radius: 6px; background: var(--voile); cursor: crosshair; }
 .repere.depart { background: var(--jaune); border-color: var(--nuit); }
 
 .note { font-size: .9rem; color: var(--gris); }
 
 /* Compte et paramètres */
 #fenetre-compte { width: min(56rem, calc(100vw - 2rem)); }
-.volets { display: grid; grid-template-columns: 13rem minmax(0, 1fr); min-height: min(36rem, 85vh); }
+.volets { display: grid; grid-template-columns: 13rem minmax(0, 1fr); min-height: min(36rem, 85vh); min-height: min(36rem, 85dvh); }
 .volets nav { display: grid; align-content: start; gap: .25rem; padding: 1.5rem .75rem; background: var(--voile); }
 .volets nav button { min-height: 44px; padding: 0 .9rem; border: 0; border-radius: 8px; background: none; text-align: left; }
 .volets nav button:hover { background: var(--trait); }
@@ -268,7 +268,7 @@ dialog .puce :focus-visible + span { outline-color: var(--titre); outline-offset
   #nav.ouvert { display: grid; }
   #nav button { padding: 0; text-align: left; }
   .barre #nav-compte { min-height: 44px; margin: 0; padding: 0; border: 0; }
-  .volets { display: block; min-height: 70vh; }
+  .volets { display: block; min-height: 70vh; min-height: 70dvh; }
   .volets nav { grid-template-columns: 1fr 1fr; padding: .75rem 4.25rem .75rem .75rem; }
   .panneaux { padding: 1.25rem 1.25rem calc(2rem + env(safe-area-inset-bottom)); }
   #filtres { text-align: left; }
@@ -303,7 +303,8 @@ dialog .puce :focus-visible + span { outline-color: var(--titre); outline-offset
   #bascule { display: flex; align-items: center; gap: .6rem; position: fixed; z-index: 1; bottom: calc(1.25rem + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); padding: .8rem 1.4rem; border: 0; border-radius: 99px; background: var(--nuit); color: #fff; font-weight: 600; white-space: nowrap; box-shadow: 0 2px 12px #14263b66; }
 
   /* La fiche monte du bas de l'écran */
-  dialog, #fenetre-compte { width: 100%; max-width: none; max-height: 90vh; margin: auto 0 0; border-radius: 16px 16px 0 0; }
+  /* dvh : la partie vraiment visible de l'écran. Avec vh, sur iPhone, le haut de la fenêtre (et sa croix) passait sous la barre de Safari */
+  dialog, #fenetre-compte { width: 100%; max-width: none; max-height: 90vh; max-height: 90dvh; margin: auto 0 0; border-radius: 16px 16px 0 0; }
   .bandeau { padding: 1.25rem 4.25rem 1.25rem 1.25rem; }
   .bandeau h2 { font-size: 1.6rem; }
   .contenu { padding: 1rem 1.25rem calc(1.5rem + env(safe-area-inset-bottom)); }
