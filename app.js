@@ -489,6 +489,16 @@ function montrerVue(surCarte) {
 }
 $("bascule").addEventListener("click", () => montrerVue(!document.body.classList.contains("vue-carte")));
 
+// Flèche « revenir en haut » : visible dès que le bandeau de recherche est sorti de l'écran.
+new IntersectionObserver(([bandeau]) => { $("haut").hidden = bandeau.isIntersecting; }).observe(document.querySelector("header"));
+$("haut").addEventListener("click", ev => {
+  scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  setTimeout(() => {
+    if (scrollY > 0) scrollTo(0, 0); // certains navigateurs n'animent pas le défilement : on saute
+    if (!ev.detail) $("quand").focus({ preventScroll: true }); // au clavier seulement (detail = 0) : on repart du premier filtre, la flèche ayant disparu
+  }, 900);
+});
+
 // La barre du haut reste collée en haut ; sa hauteur change (sur deux lignes, menu ouvert, grand texte) : la carte se place juste dessous.
 new ResizeObserver(([{ target }]) => {
   document.documentElement.style.setProperty("--haut-barre", `${target.offsetHeight}px`);

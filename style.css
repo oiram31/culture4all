@@ -51,12 +51,18 @@ header { background: var(--bleu); color: #fff; padding: 1.75rem var(--marge) 1re
 .marque { margin: 0; font-size: 1.4rem; font-weight: 800; }
 .barre button { min-height: 44px; padding: 0 .8rem; border: 0; background: none; font-weight: 600; }
 .barre button:hover, .barre [aria-current=true] { text-decoration: underline; text-underline-offset: .35em; text-decoration-thickness: 2px; }
+/* Flèche « revenir en haut » : entre le logo et le menu, visible une fois le bandeau de recherche passé */
+.barre #haut { display: grid; place-items: center; width: 42px; min-height: 42px; padding: 0; border: 1px solid #8fa9c4; border-radius: 50%; }
+.barre #haut[hidden] { display: none; }
+.barre #haut:hover { background: #ffffff1f; }
+#haut svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .barre #nav-compte { min-height: 40px; margin-left: .6rem; padding: 0 1rem; border: 1px solid #8fa9c4; border-radius: 99px; }
 #menu { display: none; }
 .marque span { color: var(--jaune); }
 #filtres { text-align: center; }
 #filtres > .puces { justify-content: center; }
 .grille { text-align: left; }
+#avance[open] .si-ferme, #avance:not([open]) .si-ouvert { display: none; } /* « Plus de filtres » devient « Moins de filtres » une fois ouvert */
 #genres { grid-column: 1 / -1; } /* sous-genres de « Autre » : sur toute la largeur, sinon ils étirent les champs voisins */
 .phrase { font-size: clamp(1.45rem, 2.3vw, 2rem); font-weight: 600; line-height: 1.5; }
 .phrase select, .phrase input, .phrase button { max-width: 100%; font-weight: 800; color: var(--jaune); border: 0; border-bottom: 3px solid; border-radius: 0; background: none; }
