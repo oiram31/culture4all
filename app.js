@@ -183,7 +183,7 @@ function bulle(nom, groupe, e) {
 function montrerSurCarte(e) {
   if (!carte || !$("carte").offsetWidth) return;
   carte.closePopup();
-  carte.setView([e.lat, e.lon], Math.max(carte.getZoom(), 15), { animate: false }); // redessine la carte (moveend)
+  carte.setView([e.lat, e.lon], Math.max(carte.getZoom(), 17), { animate: false }); // redessine la carte (moveend)
   calque.eachLayer(repere => { if (repere.sorties?.has(e.id)) repere.openPopup(); });
 }
 
@@ -379,7 +379,7 @@ document.addEventListener("click", ev => {
   }
   if (ev.target.classList.contains("zoomer")) {
     carte.closePopup();
-    carte.setView([Number(ev.target.dataset.lat), Number(ev.target.dataset.lon)], carte.getZoom() + 2, { animate: false });
+    carte.setView([Number(ev.target.dataset.lat), Number(ev.target.dataset.lon)], carte.getZoom() + 3, { animate: false });
   }
   if (ev.target.tagName === "DIALOG") ev.target.close(); // clic sur le fond
   if (ev.target.id === "plus") {
