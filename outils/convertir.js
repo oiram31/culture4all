@@ -43,8 +43,26 @@ const RECLASSER = [
   ["festival", /\bfestival|\bfête|\bréveillon|\bféerie|\bmarché de noël/i],
 ];
 // Le titre d'abord ; la description seulement si le titre ne dit rien.
-const trouver = texte => RECLASSER.find(([, motif]) => motif.test(texte))?.[0];
-const reclasser = e => trouver(e.titre) ?? trouver(e.description) ?? "autre";
+const trouver = (regles, texte) => regles.find(([, motif]) => motif.test(texte))?.[0];
+const reclasser = e => trouver(RECLASSER, e.titre) ?? trouver(RECLASSER, e.description) ?? "autre";
+
+// Ce qui reste dans « autre » reçoit un sous-genre (clés de GENRES dans filtre.js), même méthode.
+const SOUS_GENRES = [
+  ["jeuxvideo", /jeux? vidéo|\bgaming|\bgame|\bmanettes?\b|\bswitch|minecraft|réalité virtuelle|x-wing|\bnaiad|teen-vidéo/i],
+  ["quiz", /\bquiz|blind.?test|\bloto\b|\bbingo|karaok|lukaraok/i],
+  ["jeux", /\bjeux?\b|\bjouer|escape|murder|\benquête|\bpuzzle|esquissé|cherche et trouve/i],
+  ["cours", /\bcours\b|\bcors\b|\bformation|numérique|démarches|intelligence artificielle|\bl'ia\b|wikipédia|\bmaster\b|\bmétiers|portes ouvertes|\bforum|emploi/i],
+  ["nature", /\bnature|\bjardin|\bplantes?\b|\bforêts?\b|\barbres?\b|\banimaux|\binsectes?\b|broyage|déchets|pelouse|frelon|biodiversité|écorando|ecorando|pépinière|\bbulbes|\btrognes|zero waste|pleine lune|entomologie/i],
+  ["sciences", /\bscience|\bsavants|cerveau|océan|olfaction|immunologie|esprit critique|débunk|chornobyl|soleil noir/i],
+  ["sante", /\bsanté|\bcancer|\bnourrir|légumineuses|papote et popote|intestin|\bfatigue|\brunning|don de sang|\bbaume|\bcour'sla/i],
+  ["histoire", /résistan|\bhistoire|auschwitz|mémoire|capitouls|winnipeg|sierra de teruel|chemins de la liberté|gerda taro/i],
+  ["vielocale", /\bv(œ|oe)ux|\bmaire\b|nouveaux habitants|assemblée générale|réunion|\bgalette|\bcrêpes|\bmarché|\bbourse|\bconvention|\bvente\b|\bapéro|choucroute|\bchantiers?\b|distribution|accueil/i],
+];
+const { GENRES } = require("../filtre.js");
+assert.deepEqual(SOUS_GENRES.map(([g]) => g).concat("divers").sort(), Object.keys(GENRES).sort()); // mêmes sous-genres que le site
+// « histoire » et « cours » sont trop courants dans une description (« une histoire de… ») : titre seulement.
+const DANS_DESCRIPTION = SOUS_GENRES.filter(([g]) => g !== "histoire" && g !== "cours");
+const sousGenre = e => trouver(SOUS_GENRES, e.titre) ?? trouver(DANS_DESCRIPTION, e.description) ?? "divers";
 
 function convertir(e, i) {
   if (/^fermeture\b/i.test(e.titre)) return null; // avis de fermeture, pas une sortie
@@ -63,6 +81,7 @@ function convertir(e, i) {
     debut: sansHeure ? `${e.debut}T00:00` : e.debut, fin: e.fin ? `${e.fin}T23:59` : null,
     organisateur: e.source, ageMin: e.age_min ?? 0, duree: minutes(e.duree),
   };
+  if (type === "autre") sortie.genre = sousGenre(e);
   if (sansHeure) sortie.sansHeure = true;
   if (p) Object.assign(sortie, { prix: p.prix, prixTexte: e.prix }, p.des && { prixDes: true });
   else if (e.gratuit) sortie.prix = 0;

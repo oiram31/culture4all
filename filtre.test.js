@@ -112,6 +112,15 @@ assert.ok(filtrer(avecVraie, { ...base, prixMax: 0 }, maintenant).some(e => e.id
 assert.equal(filtrer(avecVraie, { ...base, tri: "prix" }, maintenant).at(-1).id, 9);
 assert.ok(filtrer(avecVraie, { ...base, moments: ["soir"] }, maintenant).some(e => e.id === 9));
 
+// Sous-genres de « Autre » : Autre coché = tous ; sinon seuls les sous-genres cochés ; se cumulent avec les autres types
+const quiz = { ...agenda[0], titre: "Quiz", type: "autre", genre: "quiz" }, jeu = { ...agenda[0], titre: "Jeu", type: "autre", genre: "jeux" };
+const avecAutres = [...agenda, quiz, jeu];
+const lesTitres = f => filtrer(avecAutres, { ...base, ...f }, maintenant).map(e => e.titre);
+assert.deepEqual(lesTitres({ types: ["autre"] }).sort(), ["Jeu", "Quiz"]);
+assert.deepEqual(lesTitres({ genres: ["quiz"] }), ["Quiz"]);
+assert.deepEqual(lesTitres({ types: [agenda[0].type], genres: ["quiz"] }).sort(), [agenda[0].titre, "Quiz"].sort());
+assert.equal(lesTitres({}).length, avecAutres.length);
+
 // Le convertisseur (vérifie aussi ses propres petites fonctions au chargement)
 const { convertir } = require("./outils/convertir.js");
 const brute = { titre: "T", debut: "2026-12-22", fin: null, lieu: "", commune: "Muret", type: "spectacle", cible: "jeunesse", description: "", url: "https://x.fr", source: "Mairie", lat: 43.4, lon: 1.3, prix: "dès 7 €", reservation: "http://y.fr" };

@@ -2,7 +2,13 @@ const TYPES = {
   theatre: "Spectacle", lecture: "Lecture", concert: "Concert", expo: "Exposition", jeune: "Jeune public",
   danse: "Danse", cinema: "Cinéma", conference: "Conférence", festival: "Festival", atelier: "Atelier", autre: "Autre",
 };
-const MOMENTS = { matin: [0, 12], apresmidi: [12, 18], soir: [18, 24] };
+// Sous-genres des sorties « Autre » (vraies sorties), proposés dans « Plus de filtres »
+const GENRES = {
+  jeuxvideo: "Jeux vidéo", jeux: "Jeux et énigmes", quiz: "Quiz, loto, karaoké", cours: "Cours et formations",
+  nature: "Nature et jardin", sciences: "Sciences", sante: "Santé et bien-être", histoire: "Histoire et mémoire",
+  vielocale: "Vie locale", divers: "Divers",
+};
+const MOMENTS ={ matin: [0, 12], apresmidi: [12, 18], soir: [18, 24] };
 const DERNIER_JOUR = 5 * 365 + 1; // on montre au plus 5 ans à l'avance
 
 function aJour(maintenant, jours, finDeJournee = false) {
@@ -120,6 +126,9 @@ function formesCherchees(recherche, evenements) {
   });
 }
 
+// Type coché, ou sous-genre coché pour une sortie « Autre ». Rien de coché : tout passe.
+const bonType = (e, f) => !f.types.length && !f.genres?.length || f.types.includes(e.type) || e.type === "autre" && !!f.genres?.includes(e.genre);
+
 // Les filtres se cumulent. Une liste vide, ou null pour rayon, prixMax et age, veut dire "peu importe".
 // Chaque résultat reçoit `km` et `quand` (premier moment où y aller).
 function filtrer(evenements, f, maintenant = new Date()) {
@@ -128,7 +137,7 @@ function filtrer(evenements, f, maintenant = new Date()) {
   const prix = e => e.prix === undefined ? Infinity : e.prix ?? 0; // libre (null) = sans payer ; inconnu (undefined) = classé en dernier quand on trie par prix
   const tris = { date: () => 0, distance: (x, y) => x.km - y.km, prix: (x, y) => prix(x) - prix(y) };
   return evenements
-    .filter(e => (!f.types.length || f.types.includes(e.type))
+    .filter(e => bonType(e, f)
       && (f.prixMax === null || e.prix === undefined || prix(e) <= f.prixMax) // prix inconnu : gardé quel que soit le prix choisi
       && (f.age === null || e.ageMin <= f.age)
       && (!f.fauteuil || e.fauteuil)
@@ -154,7 +163,8 @@ function nettoyer(e) {
     image: typeof e.image === "string" && /^https:\/\//i.test(e.image) ? e.image : null, ageMin: positifOuNull(e.ageMin) ?? 0, places: positifOuNull(e.places), duree: positifOuNull(e.duree),
     tarifs: Array.isArray(e.tarifs) ? e.tarifs.filter(t => Array.isArray(t) && positifOuNull(t[1]) !== null) : [],
     deroule: Array.isArray(e.deroule) ? e.deroule : [],
+    ...(e.type === "autre" && { genre: Object.hasOwn(GENRES, e.genre) ? e.genre : "divers" }),
   };
 }
 
-if (typeof module !== "undefined") module.exports = { periode, distanceKm, dansContour, filtrer, nettoyer };
+if (typeof module !== "undefined") module.exports = { periode, distanceKm, dansContour, filtrer, nettoyer, GENRES };

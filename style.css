@@ -57,6 +57,7 @@ header { background: var(--bleu); color: #fff; padding: 1.75rem var(--marge) 1re
 #filtres { text-align: center; }
 #filtres > .puces { justify-content: center; }
 .grille { text-align: left; }
+#genres { grid-column: 1 / -1; } /* sous-genres de « Autre » : sur toute la largeur, sinon ils étirent les champs voisins */
 .phrase { font-size: clamp(1.45rem, 2.3vw, 2rem); font-weight: 600; line-height: 1.5; }
 .phrase select, .phrase input, .phrase button { max-width: 100%; font-weight: 800; color: var(--jaune); border: 0; border-bottom: 3px solid; border-radius: 0; background: none; }
 .phrase select, .phrase button {

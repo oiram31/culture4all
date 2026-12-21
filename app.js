@@ -21,6 +21,7 @@ const enCours = e => e.fin && new Date(e.debut) < e.quand;
 const puces = (nom, choix) => choix.map(([valeur, texte]) =>
   `<label class="puce"><input type="checkbox" name="${nom}" value="${valeur}"><span>${texte}</span></label>`).join("");
 $("types").insertAdjacentHTML("beforeend", puces("type", Object.entries(TYPES)));
+$("genres").insertAdjacentHTML("beforeend", puces("genre", Object.entries(GENRES)));
 $("jours").insertAdjacentHTML("beforeend", puces("jour", JOURS.map((j, i) => [(i + 1) % 7, j]))); // 0 = dimanche
 const enISO = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 for (const champ of [$("du"), $("au")]) {
@@ -189,7 +190,7 @@ function lirePrix() {
 
 function lireFiltres() {
   return {
-    types: coches("type"), moments: coches("moment"), jours: coches("jour").map(Number),
+    types: coches("type"), genres: coches("genre"), moments: coches("moment"), jours: coches("jour").map(Number),
     mots: $("mots").value, prixMax: lirePrix(), age: nombre("age"), fauteuil: $("fauteuil").checked,
     quand: $("quand").value, du: $("du").value, au: $("au").value,
     rayon: lireRayon(), centre: depart.centre,
@@ -262,14 +263,14 @@ function afficher() {
   $("autre-distance").hidden = $("distance").value !== "autre";
   $("autre-prix").hidden = $("prix").value !== "autre";
   $("lieu").textContent = depart.phrase;
-  const caches = f.moments.length + f.jours.length + (f.age !== null) + f.fauteuil;
+  const caches = f.moments.length + f.jours.length + (f.age !== null) + f.fauteuil + (f.genres.length > 0 && !f.types.includes("autre")); // sous-genres choisis sans tout « Autre »
   $("nb").textContent = caches ? `(${caches})` : "";
 
-  const tousTypes = filtrer(EVENEMENTS, { ...f, types: [] });
-  resultats = f.types.length ? tousTypes.filter(e => f.types.includes(e.type)) : tousTypes;
+  const tousTypes = filtrer(EVENEMENTS, { ...f, types: [], genres: [] });
+  resultats = tousTypes.filter(e => bonType(e, f));
   // Un type sans aucune sortie disparaît, sauf s'il est coché : il faut pouvoir le décocher.
   // Sans tenir compte de la recherche : sinon les boutons disparaîtraient à chaque lettre tapée.
-  const presents = new Set((f.mots.trim() ? filtrer(EVENEMENTS, { ...f, types: [], mots: "" }) : tousTypes).map(e => e.type));
+  const presents = new Set((f.mots.trim() ? filtrer(EVENEMENTS, { ...f, types: [], genres: [], mots: "" }) : tousTypes).map(e => e.type));
   for (const c of document.querySelectorAll("[name=type]")) c.parentElement.hidden = !c.checked && !presents.has(c.value);
   visibles = PAR_PAGE;
   const n = resultats.length;
@@ -380,9 +381,14 @@ document.addEventListener("click", ev => {
 $("filtres").addEventListener("submit", ev => ev.preventDefault());
 $("filtres").addEventListener("reset", () => { depart = TOULOUSE; setTimeout(afficher); }); // les champs ne sont remis à zéro qu'après cet événement
 $("filtres").addEventListener("input", ev => {
+  // « Autre » et ses sous-genres : cocher Autre coche tout ; Autre reste coché tant que tous ses sous-genres le sont.
+  const genres = [...document.querySelectorAll("[name=genre]")];
+  const autre = document.querySelector("[name=type][value=autre]");
+  if (ev.target === autre) genres.forEach(g => g.checked = autre.checked);
+  if (ev.target.name === "genre") autre.checked = genres.every(g => g.checked);
   afficher();
-  // Prêt à écrire, sans effacer le nombre proposé
-  if (ev.target.value === "autre") (ev.target.id === "prix" ? $("euros") : $("km")).select();
+  // Prêt à écrire, sans effacer le nombre proposé (choix « autre » des listes Distance et Prix, pas le bouton « Autre »)
+  if (ev.target.tagName === "SELECT" && ev.target.value === "autre") (ev.target.id === "prix" ? $("euros") : $("km")).select();
 });
 // La barre de recherche est hors du formulaire (au-dessus des sorties) : ses frappes n'y remontent pas.
 $("mots").addEventListener("input", afficher);
