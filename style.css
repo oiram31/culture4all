@@ -137,6 +137,7 @@ ul.sorties { list-style: none; margin: 0; padding: 0; }
 .corps strong { font-size: 1.2rem; line-height: 1.25; font-weight: 600; }
 .ou { color: var(--gris); }
 .prix { font-size: 1.15rem; font-weight: 600; white-space: nowrap; }
+.sortie .prix.inconnu { width: 4.5em; font-size: .8rem; font-weight: 400; color: var(--gris); white-space: normal; text-align: right; line-height: 1.2; } /* sur deux lignes : le titre garde sa place */
 
 .type { color: var(--c); font-size: .9rem; font-weight: 600; }
 #plus { width: 100%; margin-top: 1rem; }

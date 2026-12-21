@@ -11,8 +11,8 @@ const heure = d => d.toLocaleTimeString("fr-FR", { hour: "numeric", minute: "2-d
 const enKm = km => km < 1 ? "< 1 km" : `${Math.round(km).toLocaleString("fr-FR")} km`;
 const enEuros = n => `${n.toLocaleString("fr-FR", { minimumFractionDigits: n % 1 ? 2 : 0 })} €`;
 const enPrix = prix => prix === null ? "Prix libre" : prix === 0 ? "Gratuit" : enEuros(prix);
-// Vraies sorties : prix parfois inconnu (rien d'affiché) ou « dès » quand il y a plusieurs tarifs ; horaire parfois inconnu.
-const prixDe = e => e.prix === undefined ? "" : `${e.prixDes ? "dès " : ""}${enPrix(e.prix)}`;
+// Vraies sorties : prix parfois inconnu ou « dès » quand il y a plusieurs tarifs ; horaire parfois inconnu.
+const prixDe = e => e.prix === undefined ? "Prix inconnu" : `${e.prixDes ? "dès " : ""}${enPrix(e.prix)}`;
 const heureDe = e => e.sansHeure ? "horaire à préciser" : heure(e.quand);
 const enDuree = min => min < 60 ? `${min} min` : `${Math.floor(min / 60)} h${min % 60 ? ` ${min % 60}` : ""}`;
 const enCours = e => e.fin && new Date(e.debut) < e.quand;
@@ -233,7 +233,7 @@ function ligne(e, avecDate) {
       <strong>${echapper(e.titre)}</strong>
       <span class="ou">${e.lieu ? `${echapper(e.lieu)}, ` : ""}${echapper(e.commune)} (${echapper(e.code)}) • ${echapper(enKm(e.km))}</span>
     </span>
-    <span class="prix">${prixDe(e)}</span>
+    <span class="prix${e.prix === undefined ? " inconnu" : ""}">${prixDe(e)}</span>
   </button>${coeur(e)}</li>`;
 }
 
@@ -340,7 +340,7 @@ function ficheVraie(e, debut, fin, info) {
           : `<span class="date">${jourLong(debut)}</span>${e.sansHeure ? "<br>Horaire à préciser" : ` à ${heure(debut)}`}`)}
         ${e.duree ? info("Durée", enDuree(e.duree)) : ""}
         ${info("Où", `${e.lieu ? `${echapper(e.lieu)}<br>` : ""}${e.adresse ? `${echapper(e.adresse)}, ` : ""}${echapper(e.commune)} (${echapper(e.code)})<br>À ${echapper(enKm(e.km))} du point de départ`)}
-        ${info("Prix", e.prixTexte ? echapper(e.prixTexte) : e.prix === 0 ? "Gratuit" : "Non précisé")}
+        ${info("Prix", e.prixTexte ? echapper(e.prixTexte) : e.prix === 0 ? "Gratuit" : "Inconnu")}
         ${info("Public", e.ageMin ? `À partir de ${e.ageMin} ans` : "Tout public")}
       </dl>
       ${e.billetterie ? lienExterne(e.billetterie, "", "Réserver") : ""}
