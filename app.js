@@ -244,9 +244,9 @@ function afficherListe(tri) {
     const cherche = echapper(filtres.mots.trim());
     $("resultats").innerHTML = cherche
       ? `<div class="vide"><p>Rien pour « ${cherche} » avec ces filtres. Vérifiez l'orthographe, ou cherchez plus loin.</p>
-        <button type="button" class="action" id="elargir">Chercher « ${cherche} » partout, toute l'année</button></div>`
+        <button type="button" class="action" id="elargir">Chercher « ${cherche} » partout, à toutes les dates</button></div>`
       : `<div class="vide"><p>Enlevez un filtre, choisissez une distance plus grande ou une période plus longue.</p>
-        <button type="button" class="action" id="elargir">Voir toutes les sorties de l'année</button></div>`;
+        <button type="button" class="action" id="elargir">Voir toutes les sorties à venir</button></div>`;
     return;
   }
   $("resultats").innerHTML = (tri === "date"
@@ -371,7 +371,7 @@ document.addEventListener("click", ev => {
     $("filtres").reset();
     depart = garde;
     $("mots").value = mots; // on élargit la recherche, on ne l'efface pas
-    $("quand").value = "1a";
+    $("quand").value = "5a";
     $("distance").value = "";
     $("filtres").dispatchEvent(new Event("input"));
   }

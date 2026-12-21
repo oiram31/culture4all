@@ -9,9 +9,11 @@ assert.deepEqual(jours("weekend", new Date(2026, 11, 19, 12)), ["19/12/2026", "2
 assert.deepEqual(jours("weekend", maintenant), ["20/12/2026", "20/12/2026"]);
 assert.deepEqual(jours("demain", new Date(2026, 11, 31, 12)), ["01/01/2027", "01/01/2027"]);
 assert.deepEqual(jours("1a", maintenant), ["20/12/2026", "20/12/2027"]);
+assert.deepEqual(jours("3a", maintenant), ["20/12/2026", "20/12/2029"]);
+assert.deepEqual(jours("5a", maintenant), ["20/12/2026", "20/12/2031"]);
 assert.deepEqual(jours("dates", maintenant, "2027-03-10", "2027-03-05"), ["05/03/2027", "10/03/2027"]); // inversées
-assert.deepEqual(jours("dates", maintenant, "2020-01-01", "2035-01-01"), ["20/12/2026", "20/12/2027"]); // bornées
-assert.deepEqual(jours("dates", maintenant, "", ""), ["20/12/2026", "20/12/2027"]);
+assert.deepEqual(jours("dates", maintenant, "2020-01-01", "2035-01-01"), ["20/12/2026", "20/12/2031"]); // bornées à 5 ans
+assert.deepEqual(jours("dates", maintenant, "", ""), ["20/12/2026", "20/12/2031"]);
 
 const toulouse = [43.6045, 1.4440];
 const saintGaudens = [43.1083, 0.7233];

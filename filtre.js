@@ -3,7 +3,7 @@ const TYPES = {
   danse: "Danse", cinema: "Cinéma", conference: "Conférence", festival: "Festival", atelier: "Atelier", autre: "Autre",
 };
 const MOMENTS = { matin: [0, 12], apresmidi: [12, 18], soir: [18, 24] };
-const DERNIER_JOUR = 365;
+const DERNIER_JOUR = 5 * 365 + 1; // on montre au plus 5 ans à l'avance
 
 function aJour(maintenant, jours, finDeJournee = false) {
   const d = new Date(maintenant);
@@ -24,7 +24,7 @@ function periode(quand, maintenant = new Date(), du = "", au = "") {
     const jour = maintenant.getDay(); // 0 = dimanche
     const [premier, dernier] = {
       aujourdhui: [0, 0], demain: [1, 1], weekend: jour === 0 ? [0, 0] : [6 - jour, 7 - jour],
-      "7j": [0, 6], "14j": [0, 13], "1m": [0, 30], "3m": [0, 91], "6m": [0, 182], "1a": [0, DERNIER_JOUR],
+      "7j": [0, 6], "14j": [0, 13], "1m": [0, 30], "3m": [0, 91], "6m": [0, 182], "1a": [0, 365], "3a": [0, 3 * 365 + 1], "5a": [0, DERNIER_JOUR],
     }[quand];
     de = aJour(maintenant, premier);
     a = aJour(maintenant, dernier, true);
