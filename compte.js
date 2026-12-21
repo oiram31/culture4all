@@ -1,14 +1,4 @@
 // --- Menu ---
-function ouvrirMenu(oui) {
-  $("nav").classList.toggle("ouvert", oui);
-  $("menu").setAttribute("aria-expanded", oui);
-}
-$("menu").addEventListener("click", () => {
-  const ouvrir = !$("nav").classList.contains("ouvert");
-  if (ouvrir) page.scrollTo(0, 0); // on repart du haut de la page, comme avec la flèche (d'un coup : le menu ouvert fige le fond)
-  ouvrirMenu(ouvrir);
-});
-$("nav").addEventListener("click", () => ouvrirMenu(false));
 $("nav-evenements").addEventListener("click", () => montrerVue(false));
 $("nav-carte").addEventListener("click", () => montrerVue(true));
 $("nav-favoris").addEventListener("click", () => ouvrirCompte("favoris"));
@@ -238,3 +228,5 @@ $("depot").addEventListener("submit", ev => {
 appliquerPreferences();
 montrerVue(etat.reglages.vue === "carte", location.hash ? "rien" : "remplacer");
 if (location.hash) appliquerAdresse(); // lien direct vers une sortie, la carte, le compte…
+// Au chargement, le navigateur descend jusqu'à l'élément qui porte le nom de l'adresse (#carte, #compte…) : on reste en haut.
+if (location.hash) addEventListener("load", () => setTimeout(() => page.scrollTo(0, 0)));

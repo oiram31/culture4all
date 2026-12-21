@@ -18,9 +18,27 @@ const heureDe = e => e.sansHeure ? "horaire à préciser" : heure(e.quand);
 const enDuree = min => min < 60 ? `${min} min` : `${Math.floor(min / 60)} h${min % 60 ? ` ${min % 60}` : ""}`;
 const enCours = e => e.fin && new Date(e.debut) < e.quand;
 
+// Dessins des types (repères de la carte, boutons), dans un carré de 24
+const PICTOS = {
+  theatre: "M5 5h14v6a7 7 0 0 1-14 0zM9 9h.01M15 9h.01M9 13a4 4 0 0 0 6 0",
+  lecture: "M12 7v12M12 7c-2-2-5-2-8-2v12c3 0 6 0 8 2 2-2 5-2 8-2V5c-3 0-6 0-8 2z",
+  concert: "M9 18V6l10-2v12M9 18a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0zM19 16a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z",
+  expo: "M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4",
+  jeune: "M12 3a6 6 0 0 1 6 6c0 4-3 7-6 7s-6-3-6-7a6 6 0 0 1 6-6zM12 16v5",
+  danse: "M12 4h.01M5 8l7 2 7-3M12 10v5l-4 6M12 15l5 5",
+  cinema: "M4 6h16v12H4zM10 9l5 3-5 3z",
+  conference: "M12 4a3 3 0 0 1 3 3v4a3 3 0 0 1-6 0V7a3 3 0 0 1 3-3zM6 11a6 6 0 0 0 12 0M12 17v4",
+  festival: "M6 21V4l12 4-12 5",
+  atelier: "M4 20l4-1L19 8l-3-3L5 16zM14 7l3 3",
+  autre: "M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.4 6.7 19.4l1.2-6L3.4 9.3l6-.7z",
+};
+const icone = d => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
+const PIN = "M12 21s7-6 7-11.5a7 7 0 0 0-14 0C5 15 12 21 12 21zM14.5 9.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z", CALENDRIER = "M4 6h16v14H4zM4 10h16M8 3v5M16 3v5";
+
 // --- Choix proposés dans les filtres ---
+// form="filtres" : certains sont hors du formulaire (colonne des filtres), « Tout effacer » doit les vider aussi
 const puces = (nom, choix) => choix.map(([valeur, texte]) =>
-  `<label class="puce"><input type="checkbox" name="${nom}" value="${valeur}"><span>${texte}</span></label>`).join("");
+  `<label class="puce"><input type="checkbox"${nom === "pref-type" ? "" : ' form="filtres"'} name="${nom}" value="${valeur}"><span>${PICTOS[valeur] ? icone(PICTOS[valeur]) : ""}${texte}</span></label>`).join("");
 $("types").insertAdjacentHTML("beforeend", puces("type", Object.entries(TYPES)));
 $("genres").insertAdjacentHTML("beforeend", puces("genre", Object.entries(GENRES)));
 $("jours").insertAdjacentHTML("beforeend", puces("jour", JOURS.map((j, i) => [(i + 1) % 7, j]))); // 0 = dimanche
@@ -94,20 +112,6 @@ function cadrer(rayon, centre) {
 const MAX_REPERES = 300;
 const REGROUPEMENTS = [e => `${e.lat},${e.lon}`, e => `${e.commune} ${e.code}`, e => e.code];
 
-// Dessins des repères, dans un carré de 24
-const PICTOS = {
-  theatre: "M5 5h14v6a7 7 0 0 1-14 0zM9 9h.01M15 9h.01M9 13a4 4 0 0 0 6 0",
-  lecture: "M12 7v12M12 7c-2-2-5-2-8-2v12c3 0 6 0 8 2 2-2 5-2 8-2V5c-3 0-6 0-8 2z",
-  concert: "M9 18V6l10-2v12M9 18a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0zM19 16a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z",
-  expo: "M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4",
-  jeune: "M12 3a6 6 0 0 1 6 6c0 4-3 7-6 7s-6-3-6-7a6 6 0 0 1 6-6zM12 16v5",
-  danse: "M12 4h.01M5 8l7 2 7-3M12 10v5l-4 6M12 15l5 5",
-  cinema: "M4 6h16v12H4zM10 9l5 3-5 3z",
-  conference: "M12 4a3 3 0 0 1 3 3v4a3 3 0 0 1-6 0V7a3 3 0 0 1 3-3zM6 11a6 6 0 0 0 12 0M12 17v4",
-  festival: "M6 21V4l12 4-12 5",
-  atelier: "M4 20l4-1L19 8l-3-3L5 16zM14 7l3 3",
-  autre: "M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.4 6.7 19.4l1.2-6L3.4 9.3l6-.7z",
-};
 const epingle = type => L.divIcon({
   className: `epingle ${type}`, iconSize: [34, 42], iconAnchor: [17, 41], popupAnchor: [0, -36],
   html: `<svg viewBox="0 0 34 42"><path class="fond" d="M17 1a16 16 0 0 1 16 16c0 11-16 24-16 24S1 28 1 17A16 16 0 0 1 17 1z"/><path class="picto" transform="translate(7.4 7) scale(.8)" d="${PICTOS[type]}"/></svg>`,
@@ -244,16 +248,54 @@ function coeur(e, avecTexte) {
 
 // --- Liste ---
 function ligne(e, avecDate) {
+  const extrait = e.accroche || e.presentation;
   return `<li><button type="button" class="sortie" data-id="${echapper(e.id)}">
     ${visuel(e)}
     <span class="corps">
-      <span class="type ${e.type}">${avecDate ? `${enDate(e.quand, { month: "short" })}, ` : ""}${e.termine ? "terminé" : enCours(e) ? "En cours" : heureDe(e)} • <span class="maj">${TYPES[e.type]}</span></span>
+      <span class="type ${e.type}">${TYPES[e.type]}</span>
       <strong>${echapper(e.titre)}</strong>
-      <span class="ou">${e.lieu ? `${echapper(e.lieu)}, ` : ""}${echapper(e.commune)} (${echapper(e.code)}) • ${echapper(enKm(e.km))}</span>
+      <span class="ou">${icone(PIN)}<span>${e.lieu ? `${echapper(e.lieu)}, ` : ""}${echapper(e.commune)} (${echapper(e.code)})</span></span>
+      <span class="moment">${icone(CALENDRIER)}<span>${avecDate ? `${enDate(e.quand, { month: "short" })}, ` : ""}${e.termine ? "terminé" : enCours(e) ? "en cours" : heureDe(e)}</span></span>
+      ${extrait ? `<span class="extrait">${echapper(extrait)}</span>` : ""}
     </span>
-    <span class="prix${e.prix === undefined ? " inconnu" : ""}">${prixDe(e)}</span>
+    <span class="pied">
+      <span class="km">${echapper(enKm(e.km))}</span>
+      <span class="prix${e.prix === undefined ? " inconnu" : e.prix === 0 ? " gratuit" : ""}">${prixDe(e)}</span>
+      <span class="ouvrir" aria-hidden="true">Voir la sortie</span>
+    </span>
   </button>${coeur(e)}</li>`;
 }
+
+// --- Rangées à faire défiler, au-dessus de la liste : tirées des mêmes résultats. Cachées pendant une recherche écrite. ---
+const MAX_RANGEE = 12, MIN_RANGEE = 4;
+function afficherRails(cache) {
+  const [de, a] = periode("weekend");
+  const vus = new Set(); // une même sortie (ou un même titre) ne revient pas deux fois
+  const rangee = (titre, garder) => {
+    const liste = resultats.filter(garder).sort((x, y) => !!y.image - !!x.image) // celles qui ont une vraie image d'abord
+      .filter(e => !vus.has(e.titre) && vus.add(e.titre)).slice(0, MAX_RANGEE).sort((x, y) => x.quand - y.quand);
+    return liste.length < MIN_RANGEE ? "" : `<section class="rangee" aria-label="${titre}"><h2>${titre}</h2>
+      <button type="button" class="fleche avant" hidden aria-label="${titre} : revenir en arrière"></button>
+      <ul class="sorties">${liste.map(e => ligne(e, true)).join("")}</ul>
+      <button type="button" class="fleche apres" aria-label="${titre} : voir la suite"></button></section>`;
+  };
+  $("rails").innerHTML = cache ? "" : rangee("Ce week-end", e => !e.fin && e.quand >= de && e.quand <= a) + rangee("Sorties gratuites", e => e.prix === 0);
+}
+$("rails").addEventListener("click", ev => {
+  const fleche = ev.target.closest(".fleche");
+  if (!fleche) return;
+  const ul = fleche.parentElement.querySelector("ul");
+  ul.scrollBy({ left: ul.clientWidth * (fleche.classList.contains("apres") ? 0.9 : -0.9) }); // en douceur : voir scroll-behavior dans style.css
+});
+
+// Au bout d'une rangée, la flèche qui ne mène nulle part disparaît. (true : « scroll » ne remonte pas tout seul.)
+$("rails").addEventListener("scroll", ({ target: ul }) => {
+  ul.parentElement.querySelector(".avant").hidden = ul.scrollLeft < 5;
+  ul.parentElement.querySelector(".apres").hidden = ul.scrollLeft + ul.clientWidth > ul.scrollWidth - 5;
+}, true);
+
+// Mur d'illustrations derrière le titre (ordinateur seulement : sur téléphone il est caché, donc jamais téléchargé)
+$("mur").innerHTML = `<div>${Array.from({ length: 40 }, (_, i) => `<img src="images/${Object.keys(TYPES)[i * 7 % 11]}.webp" alt="" loading="lazy">`).join("")}</div>`;
 
 function afficherListe(tri) {
   const lignes = resultats.slice(0, visibles);
@@ -346,7 +388,9 @@ function afficher() {
     + (f.mots.trim() ? ` pour « ${f.mots.trim()} »` : "")
     + (ville ? ` autour ${deVille(ville.nom)}${f.rayon !== null ? ` (${f.rayon} km)` : ""}` : "")
     + (proches ? `, et ${proches.toLocaleString("fr-FR")} approchante${proches > 1 ? "s" : ""}` : "");
+  $("voir").textContent = resultats.length ? `Voir ${resultats.length.toLocaleString("fr-FR")} sortie${resultats.length > 1 ? "s" : ""}` : "Aucune sortie";
   afficherListe(f.tri);
+  afficherRails(Boolean(lus.mots.trim()));
   cadrer(f.rayon, f.centre);
   dessinerCarte();
 }
@@ -355,12 +399,12 @@ function afficher() {
 function ouvrirFiche(e) {
   const debut = new Date(e.debut);
   const fin = e.fin && new Date(e.fin);
-  const info = (titre, texte) => `<dt>${titre}</dt><dd>${texte}</dd>`;
+  const info = (titre, texte) => `<div><dt>${titre}</dt><dd>${texte}</dd></div>`;
   $("fiche").innerHTML = `
     <form method="dialog"><button class="fermer" aria-label="Fermer">×</button></form>
     ${visuel(e)}
     <div class="bandeau ${e.type}">
-      <p class="maj">${TYPES[e.type]}</p>
+      <p class="type ${e.type}">${TYPES[e.type]}</p>
       <h2 id="fiche-titre">${echapper(e.titre)}</h2>
       ${e.accroche ? `<p>${echapper(e.accroche)}</p>` : ""}
     </div>
@@ -454,9 +498,15 @@ document.addEventListener("click", ev => {
   }
 });
 
-$("filtres").addEventListener("submit", ev => ev.preventDefault());
+// Les résultats suivent déjà chaque changement : le bouton (ou Entrée) y descend, et ferme le clavier du téléphone.
+const allerAuxResultats = () => document.querySelector("main").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+$("filtres").addEventListener("submit", ev => {
+  ev.preventDefault();
+  document.activeElement.blur();
+  allerAuxResultats();
+});
 $("filtres").addEventListener("reset", () => { depart = TOULOUSE; setTimeout(afficher); }); // les champs ne sont remis à zéro qu'après cet événement
-$("filtres").addEventListener("input", ev => {
+const surFiltre = ev => {
   // « Autre » et ses sous-genres : cocher Autre coche tout ; Autre reste coché tant que tous ses sous-genres le sont.
   const genres = [...document.querySelectorAll("[name=genre]")];
   const autre = document.querySelector("[name=type][value=autre]");
@@ -465,10 +515,16 @@ $("filtres").addEventListener("input", ev => {
   afficher();
   // Prêt à écrire, sans effacer le nombre proposé (choix « autre » des listes Distance et Prix, pas le bouton « Autre »)
   if (ev.target.tagName === "SELECT" && ev.target.value === "autre") (ev.target.id === "prix" ? $("euros") : $("km")).select();
-});
-// La barre de recherche est hors du formulaire (au-dessus des sorties) : ses frappes n'y remontent pas.
-$("mots").addEventListener("input", afficher);
-$("mots").addEventListener("keydown", ev => { if (ev.key === "Enter") ev.target.blur(); }); // téléphone : ferme le clavier pour voir les résultats
+};
+$("filtres").addEventListener("input", surFiltre);
+document.querySelector("main").addEventListener("input", surFiltre); // colonne des filtres et tri, hors du formulaire
+
+// Colonne des filtres : toujours ouverte sur grand écran, repliée ailleurs.
+const GRAND_ECRAN = matchMedia("(min-width: 1280px)");
+const reglerColonne = () => { $("avance").open = GRAND_ECRAN.matches; };
+GRAND_ECRAN.addEventListener("change", reglerColonne);
+reglerColonne();
+$("avance").querySelector("summary").addEventListener("click", ev => { if (GRAND_ECRAN.matches) ev.preventDefault(); });
 
 // --- Choix du point de départ, pour la recherche ou pour les préférences du compte ---
 const pourRecherche = choix => { depart = choix; afficher(); };
@@ -600,6 +656,7 @@ $("ville-choix").addEventListener("click", ev => {
 $("geoloc").addEventListener("click", () => {
   $("depart").close();
   $("compte").textContent = "Recherche de votre position…";
+  allerAuxResultats(); // ce message et l'éventuel échec s'affichent là
   const avant = depart;
   const echec = raison => {
     if (depart !== avant) return; // un autre départ a été choisi entre-temps
@@ -616,18 +673,16 @@ $("geoloc").addEventListener("click", () => {
     () => echec("Position introuvable"), { timeout: 10000 });
 });
 
-let carteEmpilee = false; // #carte ajoutée à l'historique par nous : « Voir la liste » peut alors simplement revenir en arrière
+let carteEmpilee = false; // #carte ajoutée à l'historique par nous : « Événements » peut alors simplement revenir en arrière
 function montrerVue(surCarte, adresse = "pousser") { // adresse : "pousser" (nouvelle page), "remplacer" (au démarrage) ou "rien" (bouton retour)
   ecrireAdresseVue(surCarte, adresse);
   document.body.classList.toggle("vue-carte", surCarte);
   $("nav-evenements").setAttribute("aria-current", !surCarte); // soulignement du menu
   $("nav-carte").setAttribute("aria-current", surCarte);
-  $("bascule-texte").textContent = surCarte ? "Voir la liste" : "Voir la carte";
   page.scrollTo(0, 0);
-  if (surCarte) $("avance").open = false;
+  reglerColonne();
   if (carte) carte.invalidateSize();
 }
-$("bascule").addEventListener("click", () => montrerVue(!document.body.classList.contains("vue-carte")));
 function ecrireAdresseVue(surCarte, adresse) {
   if (adresse === "rien") return;
   if (surCarte && location.hash !== "#carte") {
@@ -718,7 +773,6 @@ const surveiller = new MutationObserver(changements => {
   for (const f of ouvertes) prendreAdresse(f, fermees.length > 0);
 });
 for (const fenetre of document.querySelectorAll("dialog")) surveiller.observe(fenetre, { attributes: true, attributeFilter: ["open"] });
-surveiller.observe($("nav"), { attributes: true, attributeFilter: ["class"] });
 
 // Flèche « revenir en haut » : visible dès que le bandeau de recherche est sorti de l'écran.
 new IntersectionObserver(([bandeau]) => { $("haut").hidden = bandeau.isIntersecting; }).observe(document.querySelector("header"));
@@ -730,7 +784,7 @@ $("haut").addEventListener("click", ev => {
   }, 900);
 });
 
-// La barre du haut reste collée en haut ; sa hauteur change (sur deux lignes, menu ouvert, grand texte) : la carte se place juste dessous.
+// La barre du haut reste collée en haut ; sa hauteur change (sur deux lignes, grand texte) : la carte se place juste dessous.
 new ResizeObserver(([{ target }]) => {
   document.documentElement.style.setProperty("--haut-barre", `${target.offsetHeight}px`);
   carte?.invalidateSize();

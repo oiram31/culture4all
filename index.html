@@ -10,77 +10,112 @@
 <link rel="stylesheet" href="https://fonts.bunny.net/css?family=bricolage-grotesque:400,600,800">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin>
 <!-- ?v=… : à augmenter à chaque mise en ligne, sinon les navigateurs gardent l'ancienne version 10 minutes -->
-<link rel="stylesheet" href="style.css?v=29">
-<script src="etat.js?v=29"></script>
+<link rel="stylesheet" href="style.css?v=30">
+<script src="etat.js?v=30"></script>
 </head>
 <body>
 <!-- Hors du <header> : sinon elle ne pourrait pas rester collée en haut après le bandeau -->
 <div class="barre">
   <p class="marque">Proche Scène<span>.</span></p>
   <button type="button" id="haut" aria-label="Revenir en haut de la page" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
-  <button type="button" id="menu" aria-expanded="false" aria-controls="nav">Menu</button>
+  <!-- Sur téléphone, ce menu devient la barre d'onglets du bas de l'écran -->
   <nav id="nav" aria-label="Menu principal">
-    <button type="button" id="nav-evenements">Événements</button>
-    <button type="button" id="nav-carte">Carte</button>
-    <button type="button" id="nav-favoris">Favoris</button>
-    <button type="button" id="nav-deposer">Déposer un événement</button>
-    <button type="button" id="nav-compte">Mon compte</button>
+    <button type="button" id="nav-evenements"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Événements</button>
+    <button type="button" id="nav-carte"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14"/></svg>Carte</button>
+    <button type="button" id="nav-favoris"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20S4 15 4 9a4.2 4.2 0 0 1 8-2 4.2 4.2 0 0 1 8 2c0 6-8 11-8 11z"/></svg>Favoris</button>
+    <button type="button" id="nav-deposer" aria-label="Déposer un événement"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Déposer<span class="long"> un événement</span></span></button>
+    <button type="button" id="nav-compte" aria-label="Mon compte"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0zM4 21c0-4 3.5-6 8-6s8 2 8 6"/></svg><span><span class="long">Mon </span>compte</span></button>
   </nav>
 </div>
 <header>
-  <h1 class="cache">Sorties culturelles en France</h1>
+  <div id="mur" aria-hidden="true"></div>
   <form id="filtres" novalidate>
-    <div class="phrase">
-      Je cherche une sortie
-      <select id="quand" aria-label="Période">
-        <option value="dates">aux dates de mon choix</option>
-        <option value="aujourdhui">aujourd'hui</option>
-        <option value="demain">demain</option>
-        <option value="weekend">ce week-end</option>
-        <option value="7j">dans les 7 jours</option>
-        <option value="14j" selected>dans les 2 semaines</option>
-        <option value="1m">dans le mois</option>
-        <option value="3m">dans les 3 mois</option>
-        <option value="6m">dans les 6 mois</option>
-        <option value="1a">dans l'année</option>
-        <option value="3a">dans les 3 ans</option>
-        <option value="5a">dans les 5 ans</option>
-      </select>
-      <span id="dates" hidden>
-        <label>du <input type="date" id="du"></label>
-        <label>au <input type="date" id="au"></label>
-      </span>
-      <select id="distance" aria-label="Distance">
-        <option value="autre">à la distance de mon choix</option>
-        <option value="5">à moins de 5 km</option>
-        <option value="10">à moins de 10 km</option>
-        <option value="20" selected>à moins de 20 km</option>
-        <option value="50">à moins de 50 km</option>
-        <option value="100">à moins de 100 km</option>
-        <option value="">à toute distance</option>
-      </select>
-      <label id="autre-distance" hidden>à moins de <input type="number" id="km" value="30" min="5" max="500" step="5" inputmode="numeric"> km</label>
-      <button type="button" id="lieu" aria-haspopup="dialog">de Toulouse</button>
-      <select id="prix" aria-label="Prix">
-        <option value="autre">au prix de mon choix</option>
-        <option value="" selected>à tous les prix</option>
-        <option value="0">gratuite ou à prix libre</option>
-        <option value="5">à 5 € maximum</option>
-        <option value="10">à 10 € maximum</option>
-        <option value="20">à 20 € maximum</option>
-        <option value="30">à 30 € maximum</option>
-        <option value="50">à 50 € maximum</option>
-      </select>
-      <label id="autre-prix" hidden>à <input type="number" id="euros" value="15" min="0" max="500" step="5" inputmode="decimal"> € maximum</label>
-    </div>
-
     <fieldset id="types" class="puces"><legend class="cache">Types de sortie, plusieurs choix possibles</legend></fieldset>
+    <div class="accroche">
+      <h1>Trouvez votre prochaine sortie</h1>
+      <p>Concerts, spectacles, expositions, ateliers… près de chez vous, partout en France.</p>
+    </div>
+    <div class="boite">
+      <div class="champ champ-mots" role="search">
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 10.5a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0zM15.5 15.5L20 20"/></svg><label for="mots">Que cherchez-vous ?</label>
+        <input type="search" id="mots" placeholder="Spectacle, lieu, artiste, ville…" maxlength="100" autocomplete="off" enterkeyhint="search">
+      </div>
+      <div class="champ">
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v14H4zM4 10h16M8 3v5M16 3v5"/></svg><label for="quand">Quand</label>
+        <select id="quand">
+          <option value="dates">Autres dates</option>
+          <option value="aujourdhui">Aujourd'hui</option>
+          <option value="demain">Demain</option>
+          <option value="weekend">Ce week-end</option>
+          <option value="7j">Sous 7 jours</option>
+          <option value="14j" selected>Sous 2 semaines</option>
+          <option value="1m">Sous 1 mois</option>
+          <option value="3m">Sous 3 mois</option>
+          <option value="6m">Sous 6 mois</option>
+          <option value="1a">Sous 1 an</option>
+          <option value="3a">Sous 3 ans</option>
+          <option value="5a">Sous 5 ans</option>
+        </select>
+      </div>
+      <div class="champ">
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6 7-11.5a7 7 0 0 0-14 0C5 15 12 21 12 21zM14.5 9.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z"/></svg><span class="etiquette" id="lieu-titre">Je pars</span>
+        <button type="button" id="lieu" aria-haspopup="dialog" aria-labelledby="lieu-titre lieu">de Toulouse</button>
+      </div>
+      <div class="champ">
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16M7 8l-4 4 4 4M17 8l4 4-4 4"/></svg><label for="distance">Distance</label>
+        <select id="distance">
+          <option value="autre">Autre distance</option>
+          <option value="5">Moins de 5 km</option>
+          <option value="10">Moins de 10 km</option>
+          <option value="20" selected>Moins de 20 km</option>
+          <option value="50">Moins de 50 km</option>
+          <option value="100">Moins de 100 km</option>
+          <option value="">Sans limite</option>
+        </select>
+      </div>
+      <div class="champ">
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12V4h8l10 10-8 8zM8 8.5h.01"/></svg><label for="prix">Prix</label>
+        <select id="prix">
+          <option value="autre">Autre prix</option>
+          <option value="" selected>Tous les prix</option>
+          <option value="0">Gratuit ou libre</option>
+          <option value="5">5 € maximum</option>
+          <option value="10">10 € maximum</option>
+          <option value="20">20 € maximum</option>
+          <option value="30">30 € maximum</option>
+          <option value="50">50 € maximum</option>
+        </select>
+      </div>
+      <!-- Précisions : visibles seulement avec « Autres dates », « Autre distance » ou « Autre prix » -->
+      <div class="precision" id="dates" hidden>
+        <label>Du <input type="date" id="du"></label>
+        <label>au <input type="date" id="au"></label>
+      </div>
+      <label class="precision" id="autre-distance" hidden>À moins de <input type="number" id="km" value="30" min="5" max="500" step="5" inputmode="numeric"> km</label>
+      <label class="precision" id="autre-prix" hidden>À <input type="number" id="euros" value="15" min="0" max="500" step="5" inputmode="decimal"> € maximum</label>
+      <button id="voir">Rechercher</button>
+    </div>
+  </form>
+</header>
 
+<p class="avis">Maquette : en Haute-Garonne, les sorties sont réelles ; ailleurs, elles sont fictives. <a href="confidentialite.html">Mentions légales et confidentialité</a></p>
+
+<div id="rails"></div>
+
+<main>
+  <!-- form="filtres" : ces champs font partie du même formulaire que la barre de recherche -->
+  <aside id="cote" aria-label="Filtres">
     <details id="avance">
-      <summary><span class="si-ferme">Plus</span><span class="si-ouvert">Moins</span> de filtres <span id="nb"></span></summary>
+      <summary><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10M18 7a2 2 0 1 1-4 0 2 2 0 0 1 4 0zM10 17a2 2 0 1 1-4 0 2 2 0 0 1 4 0z"/></svg>Filtrer <span id="nb"></span></summary>
       <div class="grille">
+        <fieldset class="puces"><legend>Moment de la journée</legend>
+          <label class="puce"><input type="checkbox" form="filtres" name="moment" value="matin"><span>Matin</span></label>
+          <label class="puce"><input type="checkbox" form="filtres" name="moment" value="apresmidi"><span>Après-midi</span></label>
+          <label class="puce"><input type="checkbox" form="filtres" name="moment" value="soir"><span>Soir</span></label>
+        </fieldset>
+        <fieldset id="jours" class="puces"><legend>Jours de la semaine</legend></fieldset>
         <label>Avec un enfant de
-          <select id="age">
+          <select id="age" form="filtres">
             <option value="" selected>Peu importe</option>
             <option value="3">3 ans</option>
             <option value="6">6 ans</option>
@@ -90,49 +125,29 @@
             <option value="14">14 ans</option>
           </select>
         </label>
-        <label>Trier par
-          <select id="tri">
-            <option value="date" selected>Date</option>
-            <option value="distance">Distance</option>
-            <option value="prix">Prix</option>
-          </select>
-        </label>
-        <fieldset id="genres" class="puces"><legend>Dans « Autre »</legend></fieldset>
-        <fieldset class="puces"><legend>Moment de la journée</legend>
-          <label class="puce"><input type="checkbox" name="moment" value="matin"><span>Matin</span></label>
-          <label class="puce"><input type="checkbox" name="moment" value="apresmidi"><span>Après-midi</span></label>
-          <label class="puce"><input type="checkbox" name="moment" value="soir"><span>Soir</span></label>
-        </fieldset>
-        <fieldset id="jours" class="puces"><legend>Jours de la semaine</legend></fieldset>
         <fieldset class="puces"><legend>Accessibilité</legend>
-          <label class="puce"><input type="checkbox" id="fauteuil"><span>Accès fauteuil roulant</span></label>
+          <label class="puce"><input type="checkbox" form="filtres" id="fauteuil"><span>Accès fauteuil roulant</span></label>
         </fieldset>
+        <fieldset id="genres" class="puces"><legend>Dans « Autre »</legend></fieldset>
       </div>
     </details>
-    <button type="reset">Tout effacer</button>
-  </form>
-</header>
-
-<p class="avis">Maquette : en Haute-Garonne, les sorties sont réelles ; ailleurs, elles sont fictives. <a href="confidentialite.html">Mentions légales et confidentialité</a></p>
-
-<main>
+    <button type="reset" form="filtres">Tout effacer</button>
+  </aside>
   <section id="liste" aria-label="Liste des sorties">
-    <!-- form="filtres" : la recherche fait partie des filtres (« Tout effacer » la vide aussi) -->
-    <div class="recherche" role="search">
-      <label for="mots" class="cache">Rechercher une sortie, un lieu ou un artiste</label>
-      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L20 20"/></svg>
-      <input type="search" id="mots" form="filtres" placeholder="Un spectacle, un lieu, un artiste, une ville…" maxlength="100" autocomplete="off" enterkeyhint="search">
+    <div class="tete">
+      <p id="compte" role="status"></p>
+      <label class="tri">Trier par
+        <select id="tri" form="filtres">
+          <option value="date" selected>Date</option>
+          <option value="distance">Distance</option>
+          <option value="prix">Prix</option>
+        </select>
+      </label>
     </div>
-    <p id="compte" role="status"></p>
     <div id="resultats"></div>
   </section>
   <section id="carte" aria-label="Carte des sorties"></section>
 </main>
-
-<button id="bascule" type="button">
-  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14"/></svg>
-  <span id="bascule-texte">Voir la carte</span>
-</button>
 
 <dialog id="fenetre-compte" aria-label="Mon compte et paramètres">
   <form method="dialog"><button class="fermer" aria-label="Fermer">×</button></form>
@@ -268,12 +283,12 @@
 <dialog id="fiche" aria-labelledby="fiche-titre"></dialog>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin></script>
-<script src="contour.js?v=29"></script>
-<script src="villes.js?v=29"></script>
-<script src="filtre.js?v=29"></script>
-<script src="occitanie.js?v=29"></script>
-<script src="evenements.js?v=29"></script>
-<script src="app.js?v=29"></script>
-<script src="compte.js?v=29"></script>
+<script src="contour.js?v=30"></script>
+<script src="villes.js?v=30"></script>
+<script src="filtre.js?v=30"></script>
+<script src="occitanie.js?v=30"></script>
+<script src="evenements.js?v=30"></script>
+<script src="app.js?v=30"></script>
+<script src="compte.js?v=30"></script>
 </body>
 </html>
