@@ -1,6 +1,6 @@
 // Compte, préférences, favoris et réglages. Maquette : tout reste dans ce navigateur, rien n'est envoyé.
 // shortcut: localStorage au lieu d'un serveur, à remplacer quand il y aura de vrais comptes (avec mot de passe)
-const CLE = "proche-scene";
+const CLE = "culture4all", ANCIENNE_CLE = "proche-scene"; // ancien nom du site
 const etatVide = () => ({ compte: null, connecte: false, preferences: null, favoris: [], reglages: { theme: "clair", texte: "100", vue: "liste" } });
 
 // Les données lues ont pu être modifiées à la main : chaque partie mal formée reprend sa valeur par défaut.
@@ -27,6 +27,12 @@ function valider(lu) {
 
 let etat = etatVide();
 try {
+  // Compte et favoris enregistrés sous l'ancien nom : on les déplace une fois
+  const ancien = localStorage.getItem(ANCIENNE_CLE);
+  if (ancien !== null) {
+    if (localStorage.getItem(CLE) === null) localStorage.setItem(CLE, ancien);
+    localStorage.removeItem(ANCIENNE_CLE);
+  }
   etat = valider(JSON.parse(localStorage.getItem(CLE)));
 } catch { /* stockage bloqué ou illisible : on repart de zéro */ }
 
