@@ -147,7 +147,7 @@ function dessinerCarte() {
   calque.clearLayers();
   const { rayon, centre } = filtres;
   if (rayon !== null) L.circle(centre, { radius: rayon * 1000, className: "zone", weight: 2, fillOpacity: 0.06, interactive: false }).addTo(calque);
-  L.circleMarker(centre, { radius: 6, color: "#14263b", weight: 3, fillColor: "#f5c931", fillOpacity: 1, interactive: false }).addTo(calque);
+  L.circleMarker(centre, { radius: 6, color: "#33102a", weight: 3, fillColor: "#ffb37c", fillOpacity: 1, interactive: false }).addTo(calque);
 
   const zone = carte.getBounds().pad(0.1);
   const visiblesIci = resultats.map(e => [e]).filter(([e]) => zone.contains([e.lat, e.lon]));
@@ -294,8 +294,6 @@ $("rails").addEventListener("scroll", ({ target: ul }) => {
   ul.parentElement.querySelector(".apres").hidden = ul.scrollLeft + ul.clientWidth > ul.scrollWidth - 5;
 }, true);
 
-// Mur d'illustrations derrière le titre (ordinateur seulement : sur téléphone il est caché, donc jamais téléchargé)
-$("mur").innerHTML = `<div>${Array.from({ length: 40 }, (_, i) => `<img src="images/${Object.keys(TYPES)[i * 7 % 11]}.webp" alt="" loading="lazy">`).join("")}</div>`;
 
 function afficherListe(tri) {
   const lignes = resultats.slice(0, visibles);
@@ -303,9 +301,9 @@ function afficherListe(tri) {
   if (!resultats.length) {
     const cherche = echapper($("mots").value.trim()); // tout ce qui a été tapé, ville comprise
     $("resultats").innerHTML = cherche
-      ? `<div class="vide"><p>Rien pour « ${cherche} » avec ces filtres. Vérifiez l'orthographe, ou cherchez plus loin.</p>
+      ? `<div class="vide"><img src="images/vide.webp" alt="" width="900" height="675"><p>Rien pour « ${cherche} » avec ces filtres. Vérifiez l'orthographe, ou cherchez plus loin.</p>
         <button type="button" class="action" id="elargir">Chercher « ${cherche} » partout, à toutes les dates</button></div>`
-      : `<div class="vide"><p>Enlevez un filtre, choisissez une distance plus grande ou une période plus longue.</p>
+      : `<div class="vide"><img src="images/vide.webp" alt="" width="900" height="675"><p>Enlevez un filtre, choisissez une distance plus grande ou une période plus longue.</p>
         <button type="button" class="action" id="elargir">Voir toutes les sorties à venir</button></div>`;
     return;
   }
@@ -763,6 +761,9 @@ function appliquerAdresse() {
     const surCarte = h === "#carte";
     if (surCarte !== document.body.classList.contains("vue-carte")) montrerVue(surCarte, "rien"); // sinon rien : on garde sa place dans la liste
   }
+  // Un lien peut ouvrir une autre fenêtre que la sienne (#favoris sans compte ouvre #compte) : sans cette correction, la fermer la rouvrait sans fin
+  const ouverte = document.querySelector("dialog[open]");
+  if (ouverte) history.replaceState(null, "", adresseDe(ouverte));
 }
 addEventListener("popstate", appliquerAdresse);
 
